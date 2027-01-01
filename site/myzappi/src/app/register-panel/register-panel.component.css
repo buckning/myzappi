@@ -1,46 +1,23 @@
-label {
-    display: block;
-    margin-bottom: 10px;
+:host { display: block; min-inline-size: 0; color: var(--mz-ink); }
+.hub-setup :is(h1, h2, p) { margin-block: 0 .5rem; }
+.hub-setup h1 { font-size: clamp(1.75rem, 4vw, 2.75rem); line-height: 1.1; letter-spacing: -.04em; }
+.hub-setup h2 { font-size: 1.125rem; }
+.hub-setup header { margin-block-end: 1rem; }
+.hub-setup :is(header p, .setup-hint) { color: var(--mz-muted); }
+.setup-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--mz-space-3); align-items: start; }
+.setup-card { min-inline-size: 0; border: 1px solid var(--mz-border); border-radius: var(--mz-radius); background: var(--mz-surface); }
+.setup-help { padding: var(--mz-space-3); }
+.setup-help a { color: var(--mz-primary); }
+mat-stepper { border-radius: inherit; --mat-stepper-container-color: var(--mz-surface); }
+label { display: block; margin-block-end: .25rem; font-weight: 650; }
+input {
+  box-sizing: border-box; inline-size: min(100%, 20rem); min-block-size: 2.75rem; margin: 0 0 .3rem;
+  border-color: var(--mz-border); background: var(--mz-canvas); color: var(--mz-ink); font: inherit; font-size: 1rem;
 }
-
-input[type="text"] {
-    width: 380px;
-}
-
-input[type="password"] {
-    width: 380px;
-}
-
-.errorMessage {
-    margin-top: 10px;
-    padding: 5px;
-    border-radius: 5px;
-    max-width: 400px;
-    margin: 0 auto;
-    background-color: #f8d7da;
-    color: #721c24;
-}
-
-.helpVideo {
-    margin-top: 10px;
-}
-
-::ng-deep .mat-stepper-vertical {
-    --mat-stepper-container-color: #246ab1;
-    --mat-stepper-header-selected-state-label-text-color: white;
-}
-
-::ng-deep .mat-expansion-panel {
-    --mat-expansion-container-background-color: #3f7ab5;
-    --mat-expansion-container-text-color: white;
-}
-
-.navButton {
-    background-color: #246ab1;
-    color: #fff;
-    padding: 10px 20px;
-    font-size: 16px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-}
+.setup-hint, .setup-error { font-size: .875rem; }
+.setup-error { color: var(--mz-danger); }
+.setup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+.setup-primary { background: var(--mz-primary); color: var(--mz-surface); }
+.hub-setup button:disabled { opacity: .55; cursor: default; }
+iframe { display: block; inline-size: 100%; aspect-ratio: 16 / 9; border: 0; margin-block-start: 1rem; }
+@media (max-width: 42rem) { .setup-grid { grid-template-columns: minmax(0, 1fr); } }

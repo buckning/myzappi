@@ -1,134 +1,75 @@
-.logoutButtonContainer {
-    padding: 10px;
-    max-width: 600px;
-    width: 100%;
-    margin: 0 auto;
-    align-content: center;
-    margin-bottom: 100px;
-    box-sizing: border-box;
+.dashboard-shell, .dashboard-overview, .dashboard-group, .dashboard-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-@media (max-width: 768px) {
-    .logoutButtonContainer {
-        padding: 10px;
-        max-width: 450px;
-        margin: 0 auto;
-        margin-bottom: 100px;
-    }
+.dashboard-shell {
+  width: var(--mz-workspace-width);
+  margin-inline: auto;
+  padding-block: clamp(1rem, 4vw, 2.5rem);
+  gap: clamp(1.25rem, 4vw, 2.5rem);
+  color: var(--mz-ink);
 }
 
-@media (max-width: 480px) {
-    .logoutButtonContainer {
-        padding: 8px;
-        max-width: 100%;
-        margin-bottom: 80px;
-    }
+.dashboard-title {
+  margin: 0;
+  font-size: clamp(1.875rem, 5vw, 2.875rem);
+  line-height: 1.1;
+  letter-spacing: -.05em;
 }
 
-.confirmButton {
-    margin-right: 10px;
+.dashboard-overview, .dashboard-group, .dashboard-columns {
+  min-inline-size: 0;
+  gap: var(--mz-space-3);
 }
 
-.registeredDeviceList {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 15px;
+.dashboard-overview { align-items: start; }
+.overview-section { grid-area: overview; }
+.devices-section { grid-area: devices; }
+.history-section { grid-area: history; }
+.dashboard-overview { grid-template-areas: "overview" "devices" "history"; }
+
+.dashboard-group > h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.025em; }
+
+.registered-devices, .dashboard-help, .workspace-loading {
+  color: var(--mz-ink);
+  background: var(--mz-surface);
+  border: 1px solid var(--mz-border);
+  border-radius: var(--mz-radius);
+  padding: var(--mz-space-3);
 }
 
-.registeredDeviceItem {
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    padding: 10px;
-    margin-bottom: 8px;
-    background: #fff;
-    color: #333;
+.registered-devices h3 { margin: 0 0 var(--mz-space-2); }
+
+.registeredDeviceList { list-style: none; padding: 0; margin-block: 0 var(--mz-space-3); }
+.registeredDeviceItem { padding-block: var(--mz-space-2); border-block-end: 1px solid var(--mz-border); }
+.registeredDeviceSummary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem var(--mz-space-2); }
+.registeredDeviceSerial, .registeredDeviceDetail { color: var(--mz-muted); overflow-wrap: anywhere; }
+.registeredDeviceDetail { font-size: .875rem; margin-block-start: .25rem; }
+.device-actions { display: flex; flex-wrap: wrap; gap: var(--mz-space-2); }
+
+.dashboard-help { padding-block: .25rem; }
+.dashboard-help summary, .disconnect-hub summary { box-sizing: border-box; padding-block: .75rem; min-block-size: 2.75rem; font-weight: 650; cursor: pointer; }
+.workspace-loading { margin: 0; }
+.support { text-align: center; }
+.support img { max-inline-size: 100%; height: auto; }
+.device-picker { display: flex; flex-wrap: wrap; gap: .375rem; }
+.device-picker button[aria-pressed="true"] { background: var(--mz-primary-soft); border-color: var(--mz-primary); }
+.device-picker small { margin-inline-start: .2rem; color: var(--mz-muted); }
+.device-view[hidden] { display: none; }
+.discovery-confirmation { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; background: var(--mz-positive-soft); }
+.discovery-confirmation :is(h2, p) { margin: .25rem 0; }
+.disconnect-hub { margin-block-start: .75rem; border-block-start: 1px solid var(--mz-border); }
+
+@media (min-width: 48rem) {
+  .dashboard-overview {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-template-rows: max-content auto;
+    grid-template-areas: "overview devices" "history history";
+  }
 }
 
-.registeredDeviceSummary {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    align-items: baseline;
-}
-
-.registeredDeviceType {
-    font-weight: 600;
-}
-
-.registeredDeviceSerial,
-.registeredDeviceDetail {
-    color: #555;
-}
-
-.registeredDeviceSerial {
-    overflow-wrap: anywhere;
-    text-align: right;
-}
-
-.registeredDeviceDetail {
-    margin-top: 4px;
-    font-size: 14px;
-}
-
-.deviceActions {
-    margin-top: 10px;
-}
-
-.bmc {
-    padding: 10px;
-    margin: 0 auto;
-    max-width: 600px;
-    width: 100%;
-    margin-bottom: 5px;
-    box-sizing: border-box;
-    text-align: center;
-}
-
-@media (max-width: 768px) {
-    .bmc {
-        max-width: 450px;
-    }
-}
-
-@media (max-width: 480px) {
-    .bmc img {
-        max-width: 90%;
-        height: auto;
-    }
-}
-
-.tile {
-    width: 100%;
-    max-width: 600px;
-    margin: 0 auto;
-    box-sizing: border-box;
-    padding: 15px;
-}
-
-@media (max-width: 768px) {
-    .tile {
-        max-width: 450px;
-    }
-}
-
-@media (max-width: 480px) {
-    .tile {
-        padding: 10px;
-    }
-
-    .registeredDeviceSummary {
-        display: block;
-    }
-
-    .registeredDeviceSerial {
-        display: block;
-        text-align: left;
-        margin-top: 2px;
-    }
-    
-    br {
-        display: block;
-        margin: 5px 0;
-        content: "";
-    }
+@media (min-width: 64rem) {
+  .dashboard-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .settings-columns { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
 }

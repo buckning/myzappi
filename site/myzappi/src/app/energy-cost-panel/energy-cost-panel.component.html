@@ -1,20 +1,35 @@
-<div class="tile">
-    <h1>Energy Cost</h1>
-    <h2>{{costOrCredit}} for today: {{ energyCost }}
-        <button type="button" [disabled]="isReadingEnergyCost" class="confirmButton" (click)="readEnergyCost()"
-            id="refreshCostButton">
-            <img class="iconButtonImage" src="assets/images/sync.png" alt="Refresh">
-        </button>
-    </h2>
-    <br>
-    <div>
-        <app-quote-carousel>
-            <ng-template #carouselItem>
-                "Alexa, ask my charger for an energy cost"
-            </ng-template>
-            <ng-template #carouselItem>
-                "Alexa, ask my charger for an energy cost for yesterday"
-            </ng-template>
-          </app-quote-carousel>
-    </div>
-</div>
+<section class="daily-cost" aria-labelledby="daily-cost-heading">
+  <h3 id="daily-cost-heading">Energy cost</h3>
+
+  <div role="status">
+    @if (state === 'loading') {
+      <p>Loading estimate…</p>
+    } @else if (state === 'no-tariffs') {
+      <p>Add your tariffs to estimate energy costs.</p>
+    } @else if (state === 'error') {
+      <p>The estimate could not be loaded.</p>
+    } @else if (hasVerifiedCost && cost) {
+      <div class="net" [class.credit]="cost.totalCost < 0">
+        <strong>{{ netAmount | currency:cost.currency }}</strong>
+        <span>{{ netCaption }}</span>
+      </div>
+      <dl class="breakdown">
+        <div><dt>Import cost</dt><dd>{{ cost.importCost | currency:cost.currency }}</dd></div>
+        <div><dt>Export credit</dt><dd>{{ cost.exportCost | currency:cost.currency }}</dd></div>
+      </dl>
+      <p>Based on your current tariff rates.</p>
+    } @else if (readingsAvailable === false) {
+      <p>Cost is unavailable because there are no readings for this day.</p>
+    } @else if (readingsLoading) {
+      <p>Checking daily readings…</p>
+    } @else {
+      <p>Cost could not be verified from the available readings.</p>
+    }
+  </div>
+
+  @if (state === 'no-tariffs') {
+    <a class="workspace-button" [href]="settingsLink">Set up tariffs</a>
+  } @else if (state === 'error') {
+    <button type="button" class="workspace-button" (click)="loadCost()">Retry cost estimate</button>
+  }
+</section>

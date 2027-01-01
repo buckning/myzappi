@@ -1,70 +1,79 @@
-import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DOCUMENT, Input, OnChanges, OnDestroy, SimpleChanges, inject } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { EnergyCostResponse, EnergyUsageService } from '../energy-usage.service';
 
-interface EnergyCost {
-  currency: string;
-  importCost: number,
-  exportCost: number,
-  solarConsumed: number,
-  totalCost: number
-}
+type CostState = 'loading' | 'ready' | 'no-tariffs' | 'error';
 
 @Component({
-    selector: 'app-energy-cost-panel',
-    templateUrl: './energy-cost-panel.component.html',
-    styleUrls: ['./energy-cost-panel.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+  selector: 'app-energy-cost-panel',
+  templateUrl: './energy-cost-panel.component.html',
+  styleUrls: ['./energy-cost-panel.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
-export class EnergyCostPanelComponent {
-  @Input() public bearerToken: any;
-  energyCost: string = "loading...";
-  costOrCredit: string = "cost";
-  isReadingEnergyCost = false;
-  tariffsRegistered: boolean | undefined;
+export class EnergyCostPanelComponent implements OnChanges, OnDestroy {
+  @Input() bearerToken: string | null = null;
+  @Input() date = '';
+  @Input() zoneId = '';
+  @Input() tariffRevision = 0;
+  @Input() today = false;
+  @Input() readingsLoading = false;
+  @Input() readingsAvailable: boolean | null = null;
 
-  constructor(private http: HttpClient) { }
+  private readonly document = inject(DOCUMENT);
+  private request?: Subscription;
+  state: CostState = 'loading';
+  cost: EnergyCostResponse | null = null;
 
-  ngOnInit(): void {
-    this.readEnergyCost();
+  constructor(private readonly energyUsageService: EnergyUsageService) {}
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['date'] || changes['zoneId'] || changes['tariffRevision'] || changes['bearerToken']) {
+      this.loadCost();
+    }
   }
 
-  readEnergyCost() {
-    this.isReadingEnergyCost = true;
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken
-    });
-    let options = { headers: headers, withCredentials: true };
-    this.http.get<EnergyCost>('https://api.myzappiunofficial.com/energy-cost', options)
-      .subscribe(data => {
-        console.log("Got energyCost details: " + data);
-        this.tariffsRegistered = true;
-        // convert currency code to symbol
-        const currencySymbol = this.getCurrencySymbol(data);
-        console.log("Got energyCost details: " + currencySymbol + data.totalCost);
-        this.energyCost = currencySymbol + Math.abs(data.totalCost).toFixed(2);
-        if (data.totalCost < 0) {
-          this.costOrCredit = "Credit";
-        } else {
-          this.costOrCredit = "Cost";
-        }
-        this.isReadingEnergyCost = false;
+  ngOnDestroy(): void {
+    this.request?.unsubscribe();
+  }
+
+  loadCost(): void {
+    this.request?.unsubscribe();
+    this.cost = null;
+    this.state = 'loading';
+    if (!this.date || !this.zoneId) {
+      return;
+    }
+
+    this.request = this.energyUsageService.getEnergyCost(this.bearerToken, this.date, this.zoneId).subscribe({
+      next: cost => {
+        this.cost = cost;
+        this.state = 'ready';
       },
-        error => {
-          this.isReadingEnergyCost = false;
-
-          if (error.status === 404) {
-            console.log("No tariffs registered");
-            this.tariffsRegistered = false;
-          }
-        });
+      error: error => {
+        this.state = error.status === 404 ? 'no-tariffs' : 'error';
+      }
+    });
   }
 
-  getCurrencySymbol(data: EnergyCost) {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: data.currency,
-    }).formatToParts(1)[0].value;
+  get netAmount(): number {
+    return Math.abs(this.cost?.totalCost ?? 0);
+  }
+
+  get netCaption(): string {
+    const amount = this.cost?.totalCost ?? 0;
+    const label = amount === 0 ? 'balance' : amount < 0 ? 'credit' : 'cost';
+    return `Estimated net ${label}${this.today ? ' so far' : ''}`;
+  }
+
+  get hasVerifiedCost(): boolean {
+    return this.cost !== null && this.readingsAvailable !== false &&
+      (this.cost.totalCost !== 0 || this.readingsAvailable === true);
+  }
+
+  get settingsLink(): string {
+    const url = new URL(this.document.URL);
+    url.hash = 'dashboard-settings';
+    return url.href;
   }
 }

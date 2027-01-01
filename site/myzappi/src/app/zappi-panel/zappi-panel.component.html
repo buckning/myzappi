@@ -1,68 +1,60 @@
-<div class="zappi-panel">
-  <div class="zappi-icon-container">
-      <img [src]="isConnected ? 'assets/images/connected.png' : 'assets/images/disconnected.png'" alt="Connection Status" />
-  </div>
-  <div class="zappi-panel-body">
-    <img src="assets/images/carBlack.png" alt="Car Status" class="main-car-icon" />
+<article class="device-card">
+  <header class="device-card-header">
+    <div><h3>Zappi</h3><span class="reading-time">{{ serialNumber }}</span></div>
+    @if (reading.value) {
+      <span class="device-state" [class.device-state-active]="isConnected">{{ isConnected ? 'EV connected' : 'EV disconnected' }}</span>
+    }
+  </header>
 
-    <div class="zappi-device-info">
-      <p class="zappi-name">Zappi</p>
-      <p class="zappi-serial-number">{{serialNumber}}</p>
+  @if (reading.value; as status) {
+    <div class="device-readings">
+      <div><strong>{{ status.chargeRateKw | number:'1.1-1' }} <small>kW</small></strong><span>Charge rate</span></div>
+      <div><b>{{ status.chargeAddedKwh }} kWh</b><span>Charge added</span></div>
     </div>
-
-    <p class="zappi-power">{{chargeRate}} kW</p>
-    <p class="zappi-charge-added">Charge added: {{chargeAddedKwh}} kWh</p>
-  </div>
-
-  <div class="chargeMode">
-    <div class="toggle-buttons-container">
-      <button class="toggleButton" [class.selected]="isModeActive('Eco+')" (click)="changeMode('Eco+')" [disabled]="!isChangeModeEnabled()">
-          Eco+
-      </button>
-      <button class="toggleButton" [class.selected]="isModeActive('Eco')" (click)="changeMode('Eco')" [disabled]="!isChangeModeEnabled()">
-          Eco
-      </button>
-      <button class="toggleButton" [class.selected]="isModeActive('Fast')" (click)="changeMode('Fast')" [disabled]="!isChangeModeEnabled()">
-          Fast
-      </button>
-      <button class="toggleButton" [class.selected]="isModeActive('Stop')" (click)="changeMode('Stop')" [disabled]="!isChangeModeEnabled()">
-          Stop
-      </button>
+  }
+  @if (reading.readAt; as readAt) {
+    <p class="reading-time">Last read {{ readAt | date:'shortTime' }}</p>
+  }
+  @if (reading.state === 'loading') {
+    <p role="status">Reading Zappi status…</p>
+  }
+  @if (reading.state === 'paused') {
+    <p class="reading-notice" role="status">Updates paused. {{ reading.value ? 'Showing the last available status.' : 'No Zappi status is available yet.' }}</p>
+  } @else if (reading.state === 'stale' || reading.state === 'unavailable') {
+    <div class="reading-notice">
+      <span role="status">{{ reading.state === 'stale' ? 'Showing the last available status.' : 'Zappi status is unavailable.' }}</span>
+      <button type="button" class="workspace-button" (click)="retry()">Retry</button>
     </div>
-    <div class="schedule-container">
-      <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="zappiSetChargeModeActionPanelComponent"></app-inline-schedule-panel>
+  }
+
+  <fieldset class="mode-control">
+    <legend>Charge mode</legend>
+    <div class="mode-options">
+      @for (mode of modes; track mode) {
+        <button type="button" [disabled]="session.paused || !reading.value || commandPending" [attr.aria-pressed]="reading.value?.mode === mode" (click)="changeMode(mode)">{{ mode }}</button>
+      }
     </div>
+  </fieldset>
+  <div class="mode-message" role="status">
+    @if (request; as current) {
+      @switch (current.phase) {
+        @case ('sending') { <p>Requesting {{ current.mode }}…</p> }
+        @case ('waiting') { <p>Waiting for Zappi to report {{ current.mode }}.</p> }
+        @case ('delayed') { <p>Still waiting for Zappi to report {{ current.mode }}. Check the reported mode before trying again.</p> }
+        @case ('failed') { <p>Couldn’t request {{ current.mode }}. Try again.</p> }
+        @case ('confirmed') { <p class="mode-confirmed" [class.mode-accent]="animateConfirmation">{{ current.mode }} confirmed.<i aria-hidden="true"></i></p> }
+      }
+    }
   </div>
-  <br> <!-- Consider if this <br> is still needed -->
-  <div>
-    <app-quote-carousel>
-        <ng-template #carouselItem>
-            "Alexa, ask my charger to charge my car"
-        </ng-template>
-      
-        <ng-template #carouselItem>
-            "Alexa, ask my charger to change to Eco mode"
-        </ng-template>
-      
-        <ng-template #carouselItem>
-            "Alexa, ask my charger to boost for 3 hours"
-        </ng-template>
-
-        <ng-template #carouselItem>
-            "Alexa, ask my charger to stop boost mode"
-        </ng-template>
-
-        <ng-template #carouselItem>
-            "Alexa, ask my charger if my car is plugged in"
-        </ng-template>
-
-        <ng-template #carouselItem>
-            "Alexa, ask my charger for a charging report"
-        </ng-template>
-
-        <ng-template #carouselItem>
-            "Alexa, ask my charger to schedule a boost for 10 kilowatt hours"
-        </ng-template>
-      </app-quote-carousel>
+  <div class="device-schedule">
+    <span>Schedule a mode change</span>
+    <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="scheduleAction"></app-inline-schedule-panel>
   </div>
-</div>
+  <details class="device-help"><summary>Alexa commands</summary>
+    <ul>
+      <li>“Alexa, ask my charger to change to Eco mode.”</li>
+      <li>“Alexa, ask my charger if my car is plugged in.”</li>
+      <li>“Alexa, ask my charger to boost for 3 hours.”</li>
+    </ul>
+  </details>
+</article>

@@ -1,8 +1,7 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy, Type } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { SchedulerService } from '../scheduler.service';
-import { ScheduleDialogComponent } from './schedule-dialog/schedule-dialog.component';
+import { ScheduleActionComponent } from '../schedule-action.interface';
+import { ScheduleDialogComponent, ScheduleDialogData } from './schedule-dialog/schedule-dialog.component';
 
 @Component({
     selector: 'app-inline-schedule-panel',
@@ -11,36 +10,30 @@ import { ScheduleDialogComponent } from './schedule-dialog/schedule-dialog.compo
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class InlineSchedulePanelComponent implements OnInit {
-  @Input() actionComponentType: any;
-  @Input() public bearerToken: any;
-  @Input() serialNumber: any;
+export class InlineSchedulePanelComponent {
+  @Input() actionComponentType?: Type<ScheduleActionComponent>;
+  @Input() bearerToken = '';
+  @Input() serialNumber = '';
   @Input() deviceName: string = '';
 
-  constructor(
-    private http: HttpClient,
-    private schedulerService: SchedulerService,
-    private dialog: MatDialog
-  ) {}
+  constructor(private readonly dialog: MatDialog) {}
 
-  ngOnInit() {}
-
-  openScheduleDialog() {
-    const dialogRef = this.dialog.open(ScheduleDialogComponent, {
+  openScheduleDialog(): void {
+    if (!this.actionComponentType || !this.serialNumber) {
+      return;
+    }
+    this.dialog.open<ScheduleDialogComponent, ScheduleDialogData>(ScheduleDialogComponent, {
       width: '90%',
       maxWidth: '450px',
       disableClose: true,
-      autoFocus: false,
+      autoFocus: 'first-heading',
+      ariaLabelledBy: 'inline-schedule-title',
       data: {
         actionComponentType: this.actionComponentType,
         bearerToken: this.bearerToken,
         serialNumber: this.serialNumber,
         deviceName: this.deviceName
       }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      console.log('The schedule dialog was closed with result:', result);
     });
   }
 }

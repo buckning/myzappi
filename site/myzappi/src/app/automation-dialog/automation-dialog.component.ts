@@ -1,6 +1,8 @@
-import { Component, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, Inject, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActionOption, AutomationAction, AutomationOptions, AutomationPredicate } from '../automation.interface';
+import { AutomationService } from '../automation.service';
 import { Device } from '../device.interface';
 import {
   actionLabel,
@@ -40,10 +42,14 @@ export class AutomationDialogComponent implements OnInit {
     target: '',
     value: ''
   };
+  saving = false;
+  errorMessage = '';
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
-    private dialogRef: MatDialogRef<AutomationDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: AutomationDialogData
+    private readonly dialogRef: MatDialogRef<AutomationDialogComponent, boolean>,
+    @Inject(MAT_DIALOG_DATA) public data: AutomationDialogData,
+    private readonly automationService: AutomationService
   ) {}
 
   ngOnInit(): void {
@@ -202,7 +208,7 @@ export class AutomationDialogComponent implements OnInit {
   canSave(): boolean {
     const selectedPredicate = this.selectedPredicate();
     const selectedAction = this.selectedAction();
-    if (!selectedPredicate || !selectedAction || !this.predicate.operator) {
+    if (this.saving || !selectedPredicate || !selectedAction || !this.predicate.operator) {
       return false;
     }
     if (selectedPredicate.requiresTarget && !this.hasValue(this.predicate.target)) {
@@ -223,14 +229,22 @@ export class AutomationDialogComponent implements OnInit {
     if (!selectedPredicate?.requiresTarget) {
       delete predicate.target;
     }
-    this.dialogRef.close({
-      predicate,
-      action: { ...this.action }
+    this.saving = true;
+    this.errorMessage = '';
+    this.automationService.create(this.data.bearerToken, { predicate, action: { ...this.action } })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => this.dialogRef.close(true),
+        error: () => {
+          this.saving = false;
+          this.errorMessage = 'Could not save the automation. Check the details and try again.';
+        }
     });
   }
 
   cancel(): void {
-    this.dialogRef.close(null);
+    if (!this.saving) {
+      this.dialogRef.close();
+    }
   }
 
   private applySelectedActionDefaults(): void {

@@ -1,0 +1,6 @@
+:host { display: block; }
+p { margin-block: 0 .5rem; }
+p[role="alert"] { color: var(--mz-danger); }
+mat-dialog-actions { gap: .5rem; padding: 0 1.5rem 1.5rem; }
+.session-sign-in { background: var(--mz-primary); border-color: var(--mz-primary); color: var(--mz-surface); }
+.session-sign-in:focus-visible { outline: 2px solid var(--mz-primary); outline-offset: 2px; }

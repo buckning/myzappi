@@ -1,46 +1,53 @@
-<div class="tile">
-  <h1>Automations (Beta)</h1>
-  <p class="automationDescription">
-    Automations check your myenergi setup every few minutes. When the conditions you choose are met,
-    MyZappi can automatically run the action you selected.
-  </p>
-
-  @if (!loaded) {
+<div class="plans-panel">
+  <header class="plans-heading">
     <div>
-      <p>Loading your automations...</p>
+      <h3>Automations <span class="beta">(Beta)</span></h3>
+      <p>MyZappi checks your conditions about every five minutes.</p>
     </div>
+    <button type="button" class="workspace-button" [attr.aria-disabled]="!canCreate" (click)="openCreateDialog()">
+      New automation
+    </button>
+  </header>
+  <div class="notice" role="status">{{ statusMessage }}</div>
+  @if (errorMessage) { <p class="error" role="alert">{{ errorMessage }}</p> }
+  @if (loadFailed) {
+    <button type="button" class="workspace-button" (click)="load()">Retry</button>
   }
-
-  @if (loaded) {
-    <div>
-      @if (errorMessage) {
-        <p class="automationError">{{errorMessage}}</p>
-      }
-      @if (automations.length === 0) {
-        <p>
-          You have no automations. Create a new automation below.
-        </p>
-      }
-      @if (automations.length > 0) {
-        <div cdkDropList (cdkDropListDropped)="drop($event)" class="automationList">
-          @for (automation of automations; track automation) {
-            <div class="automationRow" cdkDrag [ngClass]="{'disabledAutomation': !automation.active}">
-              <div class="dragHandle" cdkDragHandle role="button" aria-label="Drag automation to reorder" title="Drag to reorder"></div>
-              <div class="automationTitle">{{summary(automation)}}</div>
-              <div class="automationActions">
-                <mat-slide-toggle [checked]="automation.active" (change)="toggleActive(automation)" color="primary"></mat-slide-toggle>
-                <span>{{automation.active ? 'Active' : 'Disabled'}}</span>
-                <button type="button" class="destructiveButton" (click)="deleteAutomation(automation)">
-                  <img class="iconButtonImage" src="assets/images/delete.png" alt="Delete automation">
-                </button>
-              </div>
+  @if (loading && !loaded) {
+    <p role="status">Loading your automations…</p>
+  }
+  @if (loaded && !automations.length && !loading) {
+    <p>You have no automations. Create a new automation to get started.</p>
+  } @else if (automations.length) {
+    <p class="priority-note">Rules higher in the list take priority when matching rules change the same setting.</p>
+    <ol class="automation-list" aria-label="Automation priority order" [attr.aria-busy]="loading || updating"
+      cdkDropList [cdkDropListData]="automations" [cdkDropListDisabled]="!canUpdate" (cdkDropListDropped)="drop($event)">
+      @for (automation of automations; track automation.automationId; let first = $first; let last = $last) {
+        <li class="automation-row" cdkDrag>
+          <span class="drag-handle" cdkDragHandle aria-hidden="true">⋮⋮</span>
+          <div class="automation-rule">
+            <strong>When {{ whenLabel(automation.predicate) }}</strong>
+            <span>Then {{ thenLabel(automation.action) }}</span>
+          </div>
+          <div class="automation-actions">
+            <label class="automation-status" [class.active]="automation.active">
+              <input type="checkbox" [checked]="automation.active" [attr.aria-disabled]="!canUpdate"
+                [attr.aria-label]="'Enable rule when ' + whenLabel(automation.predicate)"
+                (click)="$event.preventDefault(); toggleActive(automation)">
+              {{ automation.active ? 'Active' : 'Paused' }}
+            </label>
+            <div class="order-actions" role="group" [attr.aria-label]="'Change priority for ' + whenLabel(automation.predicate)">
+              <button type="button" class="workspace-button" #moveUp [attr.aria-disabled]="first || !canUpdate"
+                (click)="move(automation, -1, moveUp)">Move up</button>
+              <button type="button" class="workspace-button" #moveDown [attr.aria-disabled]="last || !canUpdate"
+                (click)="move(automation, 1, moveDown)">Move down</button>
             </div>
-          }
-        </div>
+            <button type="button" class="workspace-button workspace-button--danger" [disabled]="!canUpdate"
+              [attr.aria-label]="'Delete rule when ' + whenLabel(automation.predicate)"
+              (click)="deleteAutomation(automation)">Delete</button>
+          </div>
+        </li>
       }
-      <button type="button" class="confirmButton" (click)="openCreateDialog()" [disabled]="automations.length >= 10">
-        <img src="assets/images/add.png" alt="Create automation" width="25px" height="25px">
-      </button>
-    </div>
+    </ol>
   }
 </div>

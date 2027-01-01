@@ -1,20 +1,27 @@
 <div class="energy-overview-panel">
-  <h2>Energy Overview</h2>
-
-  <div class="overview-item">
-    <span class="label">Solar generation</span>
-    <span class="value">{{solarGenerationKW | number:'1.1-1'}} kW</span>
+  <div class="reading-heading">
+    <h2>Energy now</h2>
+    @if (reading.readAt; as readAt) {
+      <span class="reading-time">Last read {{ readAt | date:'shortTime' }}</span>
+    }
   </div>
-  <div class="overview-item">
-    <span class="label">Consuming</span>
-    <span class="value">{{consumingKW | number:'1.1-1'}} kW</span>
-  </div>
-  <div class="overview-item">
-    <span class="label">Importing from grid</span>
-    <span class="value">{{importingKW | number:'1.1-1'}} kW</span>
-  </div>
-  <div class="overview-item">
-    <span class="label">Exporting to grid</span>
-    <span class="value">{{exportingKW | number:'1.1-1'}} kW</span>
-  </div>
+  @if (reading.value; as energy) {
+    <dl class="overview-readings">
+      <div class="overview-item"><dt>Solar generation</dt><dd>{{ energy.solarGenerationKW | number:'1.1-1' }} <small>kW</small></dd></div>
+      <div class="overview-item"><dt>Home use</dt><dd>{{ energy.consumingKW | number:'1.1-1' }} <small>kW</small></dd></div>
+      <div class="overview-item"><dt>Grid import</dt><dd>{{ energy.importingKW | number:'1.1-1' }} <small>kW</small></dd></div>
+      <div class="overview-item"><dt>Grid export</dt><dd>{{ energy.exportingKW | number:'1.1-1' }} <small>kW</small></dd></div>
+    </dl>
+  }
+  @if (reading.state === 'loading') {
+    <p role="status">Loading your energy readings…</p>
+  }
+  @if (reading.state === 'paused') {
+    <p class="reading-notice" role="status">Updates paused. {{ reading.value ? 'Showing the last available readings.' : 'No energy readings are available yet.' }}</p>
+  } @else if (reading.state === 'stale' || reading.state === 'unavailable') {
+    <div class="reading-notice">
+      <span role="status">{{ reading.state === 'stale' ? 'Showing the last available readings.' : 'Energy readings are unavailable.' }}</span>
+      <button type="button" class="workspace-button" (click)="retry()">Retry</button>
+    </div>
+  }
 </div>

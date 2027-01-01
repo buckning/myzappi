@@ -1,32 +1,38 @@
-<div class="zappi-panel">
-  <div class="eddi-panel-body">
-    <img src="assets/images/heaterBlack.png" alt="Heater Status" class="main-heater-icon" />
-
-    <div class="eddi-device-info">
-      <p class="eddi-name">Eddi</p>
-      <p class="eddi-serial-number">{{serialNumber}}</p>
+<article class="device-card">
+  <header class="device-card-header">
+    <div><h3>Eddi</h3><span class="reading-time">{{ serialNumber }}</span></div>
+    @if (reading.value; as status) {
+      <span class="device-state" [class.device-state-active]="status.diversionAmountKW > 0">{{ status.state.replaceAll('_', ' ') | titlecase }}</span>
+    }
+  </header>
+  @if (reading.value; as status) {
+    <div class="device-readings">
+      <div><strong>{{ status.diversionAmountKW | number:'1.1-1' }} <small>kW</small></strong><span>Power diverted</span></div>
+      <div><b>{{ status.consumedThisSessionKWh }} kWh</b><span>Used this session</span></div>
     </div>
-    <p class="eddi-diversion">{{diversionAmountKW}} kW</p>
-    <p class="eddi-consumed">Consumed: {{consumedKwh}} kWh</p>
-  </div>
-  
-  <div>
-    <app-quote-carousel>
-        <ng-template #carouselItem>
-            "Alexa, ask my water heater to give me hot water"
-        </ng-template>
-        
-        <ng-template #carouselItem>
-            "Alexa, ask my water heater to disable"
-        </ng-template>
-        
-        <ng-template #carouselItem>
-            "Alexa, ask my water heater to boost for 25 minutes"
-        </ng-template>
-
-        <ng-template #carouselItem>
-            "Alexa, ask my water heater to stop boosting"
-        </ng-template>
-    </app-quote-carousel>
-  </div>
-</div>
+    @if (status.activeHeater && status.diversionAmountKW > 0) {
+      <p>Active heater <b>{{ status.activeHeater }}</b></p>
+    }
+  }
+  @if (reading.readAt; as readAt) {
+    <p class="reading-time">Last read {{ readAt | date:'shortTime' }}</p>
+  }
+  @if (reading.state === 'loading') {
+    <p role="status">Reading Eddi status…</p>
+  }
+  @if (reading.state === 'paused') {
+    <p class="reading-notice" role="status">Updates paused. {{ reading.value ? 'Showing the last available status.' : 'No Eddi status is available yet.' }}</p>
+  } @else if (reading.state === 'stale' || reading.state === 'unavailable') {
+    <div class="reading-notice">
+      <span role="status">{{ reading.state === 'stale' ? 'Showing the last available status.' : 'Eddi status is unavailable.' }}</span>
+      <button type="button" class="workspace-button" (click)="retry()">Retry</button>
+    </div>
+  }
+  <div class="device-schedule"><a class="workspace-button" [href]="plansLink">Schedule a boost or mode change</a></div>
+  <details class="device-help"><summary>Alexa commands</summary>
+    <ul>
+      <li>“Alexa, ask my water heater to boost for 25 minutes.”</li>
+      <li>“Alexa, ask my water heater to stop boosting.”</li>
+    </ul>
+  </details>
+</article>

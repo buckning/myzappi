@@ -1,144 +1,91 @@
-<div id="tariffForm" class="tile" (submit)="onSubmit()">
-  <h1>
-    <img class="iconButtonImage" src="assets/images/finance.png" alt="Tariffs">
-    Tariffs
-    @if (tariffRows.length > 0 && modifyingTariffs !== true) {
-      <button type="button" class="confirmButton" (click)="modifyTariffs()">
-        <img class="iconButtonImage" src="assets/images/edit.png" alt="Edit">
-      </button>
-    }
-  </h1>
-
-  @if (modifyingTariffs !== true) {
+<section class="tariffs" aria-labelledby="tariffs-heading">
+  <header class="tariff-header">
     <div>
-      @if (messageText !== '') {
-        <div id="messageContainer" class="container">
-          <div class="errorMessage">{{messageText}}</div>
-          <br><br>
-        </div>
-      }
-      @if (successMessageText !== '') {
-        <div id="messageContainer" class="container">
-          <div class="successMessage">{{successMessageText}}</div>
-          <br><br>
-        </div>
-      }
+      <h3 id="tariffs-heading">Tariffs</h3>
+      <p>Rates used for your daily energy estimates.</p>
     </div>
+    @if (saved && !draft) {
+      <span class="tariff-currency">Currency <strong>{{ saved.currency }}</strong></span>
+    }
+  </header>
+
+  @if (loading) {
+    <p role="status">Loading your tariffs…</p>
+  } @else if (loadError) {
+    <p class="tariff-error" role="alert">{{ loadError }}</p>
+    <button class="workspace-button" type="button" (click)="readTariffs()">Retry</button>
+  } @else if (draft; as settings) {
+    @let coverage = checkCoverage(settings.tariffs);
+    <form (ngSubmit)="saveTariffs()" aria-label="Edit tariffs">
+      <div class="tariff-header">
+        <label for="tariff-currency">Currency</label>
+        <select id="tariff-currency" name="currency" [(ngModel)]="settings.currency" [disabled]="saving">
+          <option value="EUR">EUR (€)</option>
+          <option value="GBP">GBP (£)</option>
+        </select>
+      </div>
+      <p class="tariff-note">Enter decimal rates per kWh. For example, 44 cents or pence is 0.44. Enter zero where no charge or credit applies.</p>
+      <p class="tariff-note">Use half-hour boundaries. For an all-day rate, set both times to midnight.</p>
+
+      @for (rate of settings.tariffs; track rate; let index = $index) {
+        <fieldset class="rate-fields" [disabled]="saving">
+          <legend>Rate window {{ index + 1 }}</legend>
+          <div class="rate-grid">
+            <label>Name <input type="text" [name]="'tariff-name-' + index" [(ngModel)]="rate.name" maxlength="128"></label>
+            <label>Start time <input type="time" [name]="'tariff-start-' + index" [(ngModel)]="rate.start" step="1800" required></label>
+            <label>End time <input type="time" [name]="'tariff-end-' + index" [(ngModel)]="rate.end" step="1800" required></label>
+            <label>Import ({{ settings.currency }} / kWh)
+              <input type="number" [name]="'tariff-import-' + index" [(ngModel)]="rate.importCostPerKwh"
+                     step="any" min="0" inputmode="decimal" required>
+            </label>
+            <label>Export ({{ settings.currency }} / kWh)
+              <input type="number" [name]="'tariff-export-' + index" [(ngModel)]="rate.exportCostPerKwh"
+                     step="any" min="0" inputmode="decimal" required>
+            </label>
+          </div>
+          <button class="workspace-button workspace-button--danger" type="button" (click)="removeWindow(index)"
+                  [attr.aria-label]="'Remove rate window ' + (index + 1)">Remove</button>
+        </fieldset>
+      }
+
+      <p class="tariff-coverage" [class.coverage-complete]="coverage === 'complete'" role="status">{{ coverageMessages[coverage] }}</p>
+      @if (saveError) {
+        <p class="tariff-error" role="alert">{{ saveError }}</p>
+      }
+      <div class="tariff-actions">
+        <button class="workspace-button" type="button" (click)="addWindow()"
+                [disabled]="saving || settings.tariffs.length >= maxRateWindows">Add rate window</button>
+        <button class="workspace-button" type="button" (click)="cancelEdit()" [disabled]="saving">Cancel</button>
+        <button class="workspace-button tariff-primary" type="submit" [disabled]="!canSave(coverage)">
+          {{ saving ? 'Saving…' : 'Save tariffs' }}
+        </button>
+      </div>
+    </form>
+  } @else if (saved; as settings) {
+    @let coverage = checkCoverage(settings.tariffs);
+    <p class="tariff-coverage" [class.coverage-complete]="coverage === 'complete'">{{ coverageMessages[coverage] }}</p>
+    <ul class="rate-list" aria-label="Daily rate windows">
+      @for (rate of settings.tariffs; track rate; let index = $index) {
+        <li>
+          <div>
+            <strong>{{ rate.name || 'Rate window ' + (index + 1) }}</strong>
+            <div class="tariff-note">{{ isAllDay(rate) ? 'All day' : rate.start + ' – ' + rate.end }}</div>
+          </div>
+          <dl>
+            <div><dt>Import</dt><dd>{{ rate.importCostPerKwh | currency:settings.currency:'symbol':'1.2-8' }} / kWh</dd></div>
+            <div><dt>Export</dt><dd>{{ rate.exportCostPerKwh | currency:settings.currency:'symbol':'1.2-8' }} / kWh</dd></div>
+          </dl>
+        </li>
+      }
+    </ul>
+    <p class="tariff-note">Past days use the rates currently saved here.</p>
+    <button class="workspace-button tariff-primary" type="button" (click)="beginEdit()">Edit rates</button>
+  } @else {
+    <p>Add your import and export rates to see daily energy cost estimates.</p>
+    <button class="workspace-button tariff-primary" type="button" (click)="beginEdit()">Set up tariffs</button>
   }
 
-  @if (tariffRows.length === 0 || modifyingTariffs === true) {
-    <div>
-      <div>
-        @if (tariffCurrency === 'EUR') {
-          <div>
-            Submit your tariff details here for Alexa to tell you your energy costs.
-            Please enter tariff rates in both Euro and cent.
-            If your tariff rate is 44 cent, please enter <b>0.44</b>
-          </div>
-        }
-        @if (tariffCurrency === 'GBP') {
-          <div>
-            Submit your tariff details here for Alexa to tell you your energy costs.
-            Please enter tariff rates in both pounds and pence.
-            If your tariff rate is 44 pence, please enter <b>0.44</b>
-          </div>
-        }
-        <br>
-          <br>
-            <i>"Alexa, ask my charger for an energy cost for today"</i>
-          </div>
-          @if (!loaded) {
-            <div>
-              <p>
-                Loading your tariffs...
-              </p>
-            </div>
-          }
-          <br>
-            @if (loaded) {
-              <label for="currency">Currency:</label>
-            }
-            @if (loaded) {
-              <select id="currency" name="currency" [(ngModel)]="tariffCurrency" required>
-                <option value="EUR">EUR</option>
-                <option value="GBP">GBP</option>
-              </select>
-              }<br><br>
-              @if (tariffRows.length > 0) {
-                <h2>Tariffs:</h2>
-              }
-              @if (tariffRows.length > 0) {
-                <table id="tariffTable" class="tariffTable">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Start Time</th>
-                      <th>End Time</th>
-                      <th>Import Cost per kWh
-                        <br>
-                          @if (tariffCurrency === 'GBP') {
-                            <div>in £</div>
-                          }
-                          @if (tariffCurrency === 'EUR') {
-                            <div>in €</div>
-                          }
-                        </th>
-                        <th>Export Cost per kWh
-                          <br>
-                            @if (tariffCurrency === 'GBP') {
-                              <div>in £</div>
-                            }
-                            @if (tariffCurrency === 'EUR') {
-                              <div>in €</div>
-                            }
-                          </th>
-                          <th></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (row of tariffRows; track row; let i = $index) {
-                          <tr>
-                            <td>
-                              <input type="text" name="name" class="tariffName" [(ngModel)]="row.name">
-                            </td>
-                            <td>
-                              <input type="string" name="start" placeholder="HH:mm" [(ngModel)]="row.start"
-                                [style.background-color]="isValidTime(row.start) ? '' : '#f8d7da'">
-                            </td>
-                            <td>
-                              <input type="string" name="end" placeholder="HH:mm" [(ngModel)]="row.end"
-                                [style.background-color]="isValidTime(row.end) ? '' : '#f8d7da'">
-                            </td>
-                            <td>
-                              <input type="number" step="0.0001" placeholder="e.g. 0.44" name="importCostPerKwh" min="0"
-                                [(ngModel)]="row.importCostPerKwh"
-                                [style.background-color]="isValidTariff(row.importCostPerKwh) ? '' : '#f8d7da'">
-                            </td>
-                            <td>
-                              <input type="number" step="0.0001" placeholder="e.g. 0.21" name="exportCostPerKwh" min="0" value=''
-                                [(ngModel)]="row.exportCostPerKwh"
-                                [style.background-color]="isValidTariff(row.exportCostPerKwh) ? '' : '#f8d7da'">
-                            </td>
-                            <td>
-                              <button type="button" class="destructiveButton" (click)="deleteTariffRow(i)">X</button>
-                            </td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  }
-                  @if (loaded) {
-                    <button type="button" class="confirmButton" (click)="addTariffRow()" id="addTariffButton">
-                      {{ tariffRows.length > 0 ? '+' : 'Add tariff' }}
-                    </button>
-                  }
-                  <br><br>
-                  @if (loaded) {
-                    <button type="submit" class="confirmButton" [disabled]="submitButtonDisabled || !isFormValid()" (click)="onSubmit()">Save
-                    Tariffs</button>
-                  }
-                </div>
-              }
-
-
-            </div>
+  @if (savedMessage) {
+    <p class="tariff-coverage coverage-complete" role="status">{{ savedMessage }}</p>
+  }
+</section>

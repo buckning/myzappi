@@ -1,153 +1,45 @@
-input[type="string"] {
-    width: 60px;
+.plans-panel {
+  padding: clamp(.75rem, 2vw, 1.25rem);
+  border: 1px solid var(--mz-border);
+  border-radius: var(--mz-radius);
+  color: var(--mz-ink);
+  background: var(--mz-surface);
 }
 
-.repeatDays {
-    width: 280px;
-}
-
-.scheduleType {
-    width: 170px;
-}
-
-.scheduleDateTime {
-    width: 130px;
-}
-
-.chargeMode {
-    width: 80px;
-}
-
-.filterIconButtonImage {
-    height: 25px;
-    width: 25px;
-    padding-bottom: 15px;
-}
-
-.scheduleRow {
-    background-color: #3672af;
-    padding: 10px;
-    border-bottom: 10px;
-    color: white;
-}
-
-.secondCell {
-    padding-left: 20px;
-    vertical-align: top;
-    min-width: 250px;
-}
-.destructiveButton {
-    margin-top: 10px;
-    margin-bottom: 10px;
-}
-
-.schedule-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 10px;
-}
-
-.schedule-actions .mat-slide-toggle {
-    margin-right: 6px;
-}
-
-.schedule-actions .destructiveButton {
-    padding: 6px;
-    height: 36px;
-    width: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-@media (max-width: 768px) {
-    input[type="string"] {
-        width: 40px;
-    }
-
-    .repeatDays {
-        width: 285px;
-    }
-    
-    .scheduleType {
-        width: 140px;
-    }
-    
-    .scheduleDateTime {
-        width: 110px;
-    }
-    
-    .chargeMode {
-        width: 65px;
-    }
-
-    .repeatDays {
-        width: 200px;
-    }
-
-    .chargeMode {
-        width: 55px;
-    }
-}
-
-@media screen and (max-width: 480px) {
-    .schedule-actions {
-        flex-direction: row;
-        justify-content: space-between;
-        width: 100%;
-    }
-}
-
-.toggleButton:disabled {   
-    border: 1px solid #ccc;
-    cursor: not-allowed; /* Correct cursor for disabled buttons */
-    font-size: 16px;
-    padding: 5px;
-    width: 30px;
-    text-align: center;
-    background-color: lightgray; /* Optional: default background for disabled */
-    color: gray; /* Optional: default color for disabled */
-}
-
-/* Styles for selected and disabled buttons */
-.toggleButton.selected:disabled {
-    font-weight: bold;
-    background-color: #64a0ff;
-    color: white;
-    border-color: #333;
-}
-
-.mat-button-toggle-appearance-standard {
-    /* background-color: #64a0ff; */
-    width: 90px;
-    height: 35px;
-}
-
-.disabled-schedule {
-  background-color: #5286c2; /* Lighter but still good contrast with text */
-  color: white; /* Keep text white for readability */
-  border-left: 4px solid #e53935; /* Red border to indicate disabled state */
-}
-
-.toggle-container {
+.plans-heading, .row-actions, .device-filter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: .5rem;
 }
 
-.delete-aligned {
-  margin-top: 10px;
-  display: block;
+.plans-heading { justify-content: space-between; margin-block-end: .75rem; }
+h3, p { margin: 0; }
+.plans-heading p, .schedule-row span, .notice { color: var(--mz-muted); font-size: .875rem; }
+.notice:not(:empty), .error { margin-block: .5rem; }
+.error, .schedule-row span.error { color: var(--mz-danger); }
+.device-filter { margin-block-end: .75rem; }
+.device-filter select { min-block-size: 2.75rem; margin: 0; }
+.schedule-list { margin: 0; padding: 0; list-style: none; }
+.schedule-row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, .5fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  padding-block: .75rem;
+  border-block-start: 1px solid var(--mz-border);
+  overflow-wrap: anywhere;
 }
 
-.schedule-status {
-  margin-left: 8px;
-  font-weight: bold;
-}
+.schedule-time, .schedule-action { display: grid; }
+.schedule-time time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.row-actions { justify-content: flex-end; }
+.schedule-status { display: flex; align-items: center; gap: .35rem; min-block-size: 2.75rem; }
+.schedule-status input { margin: 0; accent-color: var(--mz-positive); }
+.schedule-status.active { color: var(--mz-positive); }
+button:is(:disabled, [aria-disabled='true']), .schedule-status:has([aria-disabled='true']) { opacity: .58; cursor: default; }
 
-/* Make toggle buttons and status visible even in disabled state */
-.disabled-schedule .schedule-status,
-.disabled-schedule .mat-slide-toggle,
-.disabled-schedule button {
-  opacity: 1;
+@media (max-width: 38rem) {
+  .schedule-row { grid-template-columns: minmax(5.5rem, .65fr) minmax(0, 1fr); }
+  .row-actions { grid-column: 1 / -1; }
 }

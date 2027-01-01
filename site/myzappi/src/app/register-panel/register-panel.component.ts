@@ -1,55 +1,64 @@
-import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MYZAPPI_API, myzappiOptions } from '../myzappi-api';
 
 @Component({
-    selector: 'app-register-panel',
-    templateUrl: './register-panel.component.html',
-    styleUrls: ['./register-panel.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+  selector: 'app-register-panel',
+  templateUrl: './register-panel.component.html',
+  styleUrls: ['./register-panel.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class RegisterPanelComponent {
-  @Input() public bearerToken: any;
-  serialNumberText: string = '';
-  apiKeyText: string = '';
-  buttonDisabled:boolean = false;
+  @Input() bearerToken = '';
+  @Output() readonly registeredEvent = new EventEmitter<void>();
+
+  serialNumberText = '';
+  apiKeyText = '';
+  submitting = false;
   messageText = '';
   registrationComplete = false;
-  helpPanelExpanded = false;
-  @Output() public registeredEvent = new EventEmitter();
+  showWalkthrough = false;
 
-  constructor(private http: HttpClient) { }
+  constructor(private readonly http: HttpClient, private readonly destroyRef: DestroyRef) {}
 
-  // could use template reference variables here instead two way binding with ngModel, serialNumberText and apiKeyText fields
-  registerZappi() {
-    this.buttonDisabled = true;
-    
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-
-    let options = { headers: headers, withCredentials: true };
-
-    let requestBody = {
-      apiKey: this.apiKeyText,
-      serialNumber: this.serialNumberText
-    }
-
-    this.http.post('https://api.myzappiunofficial.com/hub', requestBody, options)
-      .subscribe(data => {
-        // TODO set logged-in-content registered = true
-        this.messageText = '';
-        this.registrationComplete = true;
-        console.log('Emitting registered event');
-        this.registeredEvent.emit('');
-      },
-      error => {
-        this.buttonDisabled = false;
-        this.messageText = "Something went wrong. Please check you entered the correct serial number and API key.";
-      });
+  get serialNumberValid(): boolean {
+    return this.serialNumberText.trim().length > 0;
   }
 
-  toggleShowHelp() {
-    this.helpPanelExpanded = !this.helpPanelExpanded;
+  get apiKeyValid(): boolean {
+    return this.apiKeyText.trim().length > 0;
+  }
+
+  registerHub(): void {
+    if (this.submitting || this.registrationComplete || !this.serialNumberValid || !this.apiKeyValid) {
+      return;
+    }
+
+    this.submitting = true;
+    this.messageText = '';
+    const body = { apiKey: this.apiKeyText.trim(), serialNumber: this.serialNumberText.trim() };
+
+    this.http.post(`${MYZAPPI_API}/hub`, body, myzappiOptions(this.bearerToken))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.submitting = false;
+          this.registrationComplete = true;
+          this.apiKeyText = '';
+          this.registeredEvent.emit();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.submitting = false;
+          if (error.status === 401) {
+            this.messageText = 'Your session expired. Sign in again to connect your hub.';
+          } else if (error.status === 400 || error.status === 409) {
+            this.messageText = 'Could not connect your hub. Check your gateway serial number and API key, then try again.';
+          } else {
+            this.messageText = 'Could not connect your hub right now. Try again in a moment.';
+          }
+        }
+      });
   }
 }

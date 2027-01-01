@@ -6,7 +6,7 @@ import { DragDropModule } from '@angular/cdk/drag-drop';
 import { AppComponent } from './app.component';
 import { LoggedOutContentComponent } from './logged-out-content/logged-out-content.component';
 import { LoggedInContentComponent } from './logged-in-content/logged-in-content.component';
-import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { RegisterPanelComponent } from './register-panel/register-panel.component';
 import { TariffPanelComponent } from './tariff-panel/tariff-panel.component';
 import { SchedulesPanelComponent } from './schedules-panel/schedules-panel.component';
@@ -32,12 +32,12 @@ import { LibbiSetChargeTargetActionPanelComponent } from './libbi-set-charge-tar
 import { LibbiSetChargeFromGridActionPanelComponent } from './libbi-set-charge-from-grid-action-panel/libbi-set-charge-from-grid-action-panel.component';
 import { LibbiSetEnabledActionPanelComponent } from './libbi-set-enabled-action-panel/libbi-set-enabled-action-panel.component';
 import { EnergyStatsPanelComponent } from './energy-stats-panel/energy-stats-panel.component';
-import { QuoteCarouselComponent } from './quote-carousel/quote-carousel.component';
 import { EddiPanelComponent } from './eddi-panel/eddi-panel.component';
 import { ScheduleDialogComponent } from './inline-schedule-panel/schedule-dialog/schedule-dialog.component';
 import { AutomationsPanelComponent } from './automations-panel/automations-panel.component';
 import { AutomationDialogComponent } from './automation-dialog/automation-dialog.component';
 import { EnergyUsagePanelComponent } from './energy-usage-panel/energy-usage-panel.component';
+import { sessionExpiryInterceptor } from './session-expiry.interceptor';
 
 @NgModule({ declarations: [
         AppComponent,
@@ -58,7 +58,6 @@ import { EnergyUsagePanelComponent } from './energy-usage-panel/energy-usage-pan
         LibbiSetChargeFromGridActionPanelComponent,
         LibbiSetEnabledActionPanelComponent,
         EnergyStatsPanelComponent,
-        QuoteCarouselComponent,
         FloatingHeaderComponent,
         EddiPanelComponent,
         ScheduleDialogComponent,
@@ -77,5 +76,5 @@ import { EnergyUsagePanelComponent } from './energy-usage-panel/energy-usage-pan
         MatDialogModule,
         BrowserModule,
         FormsModule,
-        BrowserAnimationsModule], providers: [provideHttpClient(withXhr(), withInterceptorsFromDi())] })
+        BrowserAnimationsModule], providers: [provideHttpClient(withXhr(), withInterceptorsFromDi(), withInterceptors([sessionExpiryInterceptor]))] })
 export class AppModule { }

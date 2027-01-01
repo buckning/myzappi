@@ -1,188 +1,119 @@
-<div>
-  @if (hasMultipleDeviceClasses()) {
-    <div>
-      <h3>Device Type</h3>
-      <div>
-        @if (hasDevice('ZAPPI')) {
-          <label>
-            <input type="radio" name="radioGroup" value="zappi" [(ngModel)]="targetDeviceClass" (click)="zappiSelected()"
-              checked>
-            <!-- <img class="headerIconImage" src="assets/images/car.png" alt="Zappi">  -->
-            Zappi
-          </label>
-        }
-        @if (hasDevice('EDDI')) {
-          <label>
-            <input type="radio" name="radioGroup" value="eddi" [(ngModel)]="targetDeviceClass" (click)="eddiSelected()">
-            <!-- <img class="headerIconImage" src="assets/images/heater.png" alt="Eddi">  -->
-            Eddi
-          </label>
-        }
-        @if (hasDevice('LIBBI')) {
-          <label>
-            <input type="radio" name="radioGroup" value="libbi" [(ngModel)]="targetDeviceClass" (click)="libbiSelected()">
-            <!-- <img class="headerIconImage" src="assets/images/batteryFull.png" alt="Libbi">  -->
-            Libbi
-          </label>
-        }
-      </div>
-      @if (getDevices(targetDeviceClass).length > 1) {
-        <div>
-          Target Device: <select [(ngModel)]="targetSerialNumber">
-          @for (serialNumber of getSerialNumbers(); track serialNumber) {
-            <option>{{ serialNumber }}</option>
+<form (ngSubmit)="saveSchedule()" novalidate>
+  <h4 #heading tabindex="-1">New schedule</h4>
+  <div class="schedule-form">
+    <fieldset [disabled]="saving">
+      <legend>Action</legend>
+      <label>Device
+        <select name="device" [ngModel]="targetSerialNumber" (ngModelChange)="selectDevice($event)">
+          @for (device of devices; track device.serialNumber) {
+            <option [value]="device.serialNumber">{{ deviceLabel(device) }}</option>
           }
         </select>
-      </div>
-    }
-  </div>
-}
-
-<h3>Schedule Type</h3>
-<mat-button-toggle-group [(ngModel)]="selectedScheduleOption">
-  <mat-button-toggle value="recurring"><img class="headerIconImage" src="assets/images/recurringScheduleBlack.png" alt="Recurring schedule">Recurring</mat-button-toggle>
-  <mat-button-toggle value="one-time"><img class="headerIconImage" src="assets/images/scheduleBlack.png" alt="One-time schedule">One-time</mat-button-toggle>
-</mat-button-toggle-group>
-
-
-<h3>Schedule Details</h3>
-@if (selectedScheduleOption === 'one-time') {
-  <div>
-    Schedule time: <input type="datetime-local" [(ngModel)]="startDateTime" />
-  </div>
-}
-@if (selectedScheduleOption === 'recurring') {
-  <div>
-    Starting at time: <input type="time" [(ngModel)]="recurringTime" />
-    <br>
-      Repeat on: <div class="days-of-week">
-      @for (day of daysOfWeek; track day) {
-        <button class="toggleButton" [ngClass]="{ selected: selectedDays[day] }"
-          (click)="toggleDay(day)">
-          {{ day[0] }}
-        </button>
+      </label>
+      <label>Action
+        <select name="action" [ngModel]="scheduleType" (ngModelChange)="selectAction($event)">
+          @for (option of options; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+      @switch (scheduleType) {
+        @case ('setBoostKwh') {
+          <label>Energy to add (kWh)
+            <input type="number" name="value" min="1" max="99" step="1" [(ngModel)]="scheduleActionValue">
+          </label>
+        }
+        @case ('setSmartBoost') {
+          <label>Energy to add (kWh)
+            <input type="number" name="value" min="1" max="99" step="1" [(ngModel)]="scheduleActionValue">
+          </label>
+          <label>Finish charging by <input type="time" name="finishTime" [(ngModel)]="smartBoostTime"></label>
+        }
+        @case ('setZappiMgl') {
+          <label>Minimum green level (%)
+            <input type="number" name="value" min="1" max="100" step="1" [(ngModel)]="scheduleActionValue">
+          </label>
+        }
+        @case ('setChargeMode') {
+          <label>Charge mode
+            <select name="value" [(ngModel)]="scheduleActionValue">
+              <option value="ECO_PLUS">Eco+</option><option value="ECO">Eco</option>
+              <option value="FAST">Fast</option><option value="STOP">Stop</option>
+            </select>
+          </label>
+        }
+        @case ('setEddiMode') {
+          <label>Eddi mode
+            <select name="value" [(ngModel)]="scheduleActionValue">
+              <option value="" disabled>Choose a mode</option>
+              <option value="NORMAL">Normal</option><option value="STOPPED">Stopped</option>
+            </select>
+          </label>
+        }
+        @case ('setEddiBoostFor') {
+          <label>Boost duration (minutes)
+            <input type="number" name="value" min="1" max="99" step="1" [(ngModel)]="scheduleActionValue">
+          </label>
+          <label>Tank
+            <select name="tank" [(ngModel)]="selectedTank">
+              <option [ngValue]="1">{{ targetDevice?.tank1Name?.trim() || 'Tank 1' }}</option>
+              @if (targetDevice?.tank2Name?.trim(); as tank) { <option [ngValue]="2">{{ tank }}</option> }
+            </select>
+          </label>
+        }
+        @case ('setLibbiEnabled') {
+          <label>Libbi status
+            <select name="value" [(ngModel)]="scheduleActionValue">
+              <option value="" disabled>Choose a status</option>
+              <option value="true">Enabled</option><option value="false">Disabled</option>
+            </select>
+          </label>
+        }
+        @case ('setLibbiChargeFromGrid') {
+          <label>Charge from grid
+            <select name="value" [(ngModel)]="scheduleActionValue">
+              <option value="" disabled>Choose a setting</option>
+              <option value="true">On</option><option value="false">Off</option>
+            </select>
+          </label>
+        }
+        @case ('setLibbiChargeTarget') {
+          <label>Charge target (%)
+            <input type="number" name="value" min="0" max="100" step="1" [(ngModel)]="scheduleActionValue">
+          </label>
+        }
       }
-    </div>
-  </div>
-}
-<!-- Schedule time: <input type="datetime-local" [(ngModel)]="startDateTime" /> -->
-<br>
-  <h3>Schedule Action</h3>
-  <div>
-    Schedule type: <select [(ngModel)]="scheduleType" (change)="onScheduleTypeChange()">
-    @for (option of options; track option) {
-      <option [ngValue]="option.value">{{ option.label }}</option>
-    }
-  </select>
-  <br>
-    @if (scheduleType === 'setBoostKwh') {
-      <div>
-        Value: <input [(ngModel)]="scheduleActionValue" type="number" min="1" max="99" />
-      </div>
-    }
+    </fieldset>
 
-    @if (scheduleType === 'setBoostFor') {
-      <div>
-        Value: <input [(ngModel)]="scheduleActionValue" type="number" min="1" max="10" />
+    <fieldset [disabled]="saving">
+      <legend>Timing</legend>
+      <p class="time-zone">{{ zoneId }}</p>
+      <div class="schedule-type" role="group" aria-label="Schedule type">
+        <label><input type="radio" name="scheduleType" value="recurring" [(ngModel)]="selectedScheduleOption"> Recurring</label>
+        <label><input type="radio" name="scheduleType" value="one-time" [(ngModel)]="selectedScheduleOption"> One-off</label>
       </div>
-    }
-
-    @if (scheduleType === 'setSmartBoost') {
-      <div>
-        Kilowatt hours: <input [(ngModel)]="scheduleActionValue" type="number" min="1" max="99" />
-        Finish charging by: <input [(ngModel)]="smartBoostTime" type="time" />
-      </div>
-    }
-
-    @if (scheduleType === 'stopBoost') {
-      <div>
-      </div>
-    }
-
-    @if (scheduleType === 'setBoostUntil') {
-      <div>
-        Value: <input [(ngModel)]="scheduleActionValue" type="time" />
-      </div>
-    }
-
-    @if (scheduleType === 'setZappiMgl') {
-      <div>
-        Value: <input [(ngModel)]="scheduleActionValue" type="number" min="1" max="100" />
-      </div>
-    }
-
-    @if (scheduleType === 'setChargeMode') {
-      <div>
-        Value:
-        <select [(ngModel)]="scheduleActionValue" class="chargeModeSelect">
-          <option value="ECO">Eco</option>
-          <option value="ECO_PLUS">Eco+</option>
-          <option value="STOP">Stop</option>
-          <option value="FAST">Fast</option>
-        </select>
-      </div>
-    }
-
-    @if (scheduleType === 'setEddiMode') {
-      <div>
-        Value:
-        <select [(ngModel)]="scheduleActionValue" class="eddiModeSelect">
-          <option value="STOPPED">Stopped</option>
-          <option value="NORMAL">Normal</option>
-        </select>
-      </div>
-    }
-
-    @if (scheduleType === 'setEddiBoostFor') {
-      <div>
-        Value: <input [(ngModel)]="scheduleActionValue" type="number" min="1" max="99" />
-        <br>
-          Tank: <select [(ngModel)]="selectedTank">
-          @for (tank of eddiTanks; track tank) {
-            <option>{{ tank }}</option>
+      @if (selectedScheduleOption === 'recurring') {
+        <label>Start time <input type="time" name="scheduleTime" [(ngModel)]="scheduleTime"></label>
+        <div role="group" aria-label="Repeat on" class="weekdays">
+          @for (day of weekdays; track day) {
+            <button type="button" class="workspace-button" (click)="toggleDay(day)"
+              [attr.aria-label]="daysOfWeek[day - 1]" [attr.aria-pressed]="selectedDays.has(day)">
+              {{ daysOfWeek[day - 1].slice(0, 3) }}
+            </button>
           }
-        </select>
-      </div>
-    }
-
-    @if (scheduleType === 'setLibbiEnabled') {
-      <div>
-        Value:
-        <select [(ngModel)]="scheduleActionValue" class="eddiModeSelect">
-          <option value="true">On</option>
-          <option value="false">Off</option>
-        </select>
-      </div>
-    }
-
-    @if (scheduleType === 'setLibbiChargeFromGrid') {
-      <div>
-        Value:
-        <select [(ngModel)]="scheduleActionValue" class="eddiModeSelect">
-          <option value="true">On</option>
-          <option value="false">Off</option>
-        </select>
-      </div>
-    }
-
-    @if (scheduleType === 'setLibbiChargeTarget') {
-      <div>
-        Value:
-        <mat-slider
-          min="0" max="100" step="5"
-          class="example-margin">
-          <input matSliderThumb [(ngModel)]="scheduleActionValue" #slider>
-        </mat-slider>
-        <label class="example-value-label">{{scheduleActionValue}}%</label>
-      </div>
-    }
+        </div>
+      } @else {
+        <label>Start date and time
+          <input type="datetime-local" name="startDateTime" [(ngModel)]="startDateTime">
+        </label>
+      }
+    </fieldset>
   </div>
-
-  <br>
-    <div>
-      <button type="submit" class="confirmButton" [disabled]="saveButtonDisabled  || !isScheduleValid()" (click)="saveSchedule()">Create Schedule</button>
-    </div>
-    <div>
-      <button type="cancel" class="destructiveButton" [style.display]="cancelButtonVisible ? 'block' : 'none'" (click)="cancel()">Cancel</button>
-    </div>
+  @if (errorMessage) { <p class="error" role="alert">{{ errorMessage }}</p> }
+  <div class="form-actions">
+    <button type="button" class="workspace-button" [disabled]="saving" (click)="cancel()">Cancel</button>
+    <button type="submit" class="workspace-button save" [disabled]="saving || !isScheduleValid()">
+      {{ saving ? 'Creating…' : 'Create schedule' }}
+    </button>
   </div>
+</form>

@@ -1,187 +1,138 @@
-import { Component, Input, HostListener, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DOCUMENT, inject, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { map, Subject, Subscription, timeout, timer } from 'rxjs';
 import { ZappiSetChargeModeActionPanelComponent } from '../zappi-set-charge-mode-action-panel/zappi-set-charge-mode-action-panel.component';
-import { EnergyOverviewService } from '../energy-overview.service';
-import { EnergySummary, DeviceEnergyUsage } from '../energySummary.interface';
+import { MYZAPPI_API, myzappiOptions } from '../myzappi-api';
+import { MyZappiSession } from '../session-expiry.interceptor';
+import { LOADING_READING, observeReading, StatusReading } from '../status-reading';
+
+type ChargeMode = 'Eco+' | 'Eco' | 'Fast' | 'Stop';
 interface DeviceStatus {
-  serialNumber: string;
-  type: string;
-  firmware: string;
-  energy: {
-    solarGenerationKW: number;
-    consumingKW: number;
-    importingKW: number;
-    exportingKW: number;
-  };
   mode: string;
   chargeAddedKwh: string;
   connectionStatus: string;
-  chargeStatus: string;
   chargeRateKw: number;
-  lockStatus: string;
 }
-
-interface SetChargeMode {
-  mode: string;
+interface ModeRequest {
+  mode: ChargeMode;
+  phase: 'sending' | 'waiting' | 'delayed' | 'failed' | 'confirmed';
+  confirmAfterRead: number;
 }
 
 @Component({
-    selector: 'app-zappi-panel',
-    templateUrl: './zappi-panel.component.html',
-    styleUrls: ['./zappi-panel.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+  selector: 'app-zappi-panel',
+  templateUrl: './zappi-panel.component.html',
+  styleUrls: ['./zappi-panel.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
-export class ZappiPanelComponent {
-  @Input() public serialNumber: any;
-  @Input() public bearerToken: any;
-  zappiSetChargeModeActionPanelComponent = ZappiSetChargeModeActionPanelComponent;
-  chargeAddedKwh = '';
-  chargeRate = 0;
-  mode: any;
-  isConnected: boolean = false; // Add this line
-  changeModeEnabled = true;
-  refreshInterval = 15000;
-  panels: string[] = ['"Alexa, ask my charger to charge my car"', 
-    '"Alexa, ask my charger to change to Eco mode"',
-    '"Alexa, ask my charger to boost for 3 hours"',
-    '"Alexa, ask my charger to stop boosting"',
-    '"Alexa, ask my charger if my car is plugged in"',
-    '"Alexa, ask my charger for a charging report"',
-    '"Alexa, ask my charger to schedule a boost for 10 kilowatt hours"'];
-  currentPanelIndex: number = 0;
+export class ZappiPanelComponent implements OnChanges, OnDestroy {
+  @Input() serialNumber = '';
+  @Input() bearerToken = '';
+  @Input() active = true;
 
-  autoSlideInterval: any;
-  autoSlideDelay: number = 5000; // 5 seconds
+  readonly modes: readonly ChargeMode[] = ['Eco+', 'Eco', 'Fast', 'Stop'];
+  readonly scheduleAction = ZappiSetChargeModeActionPanelComponent;
+  protected readonly session = inject(MyZappiSession);
+  private readonly http = inject(HttpClient);
+  private readonly document = inject(DOCUMENT);
+  private readonly refresh = new Subject<void>();
+  private subscriptions = new Subscription();
+  private waitTimer?: Subscription;
+  private readNumber = 0;
 
-  constructor(private http: HttpClient, private energyOverviewService: EnergyOverviewService) {}
+  reading: StatusReading<DeviceStatus & { readNumber: number }> = LOADING_READING;
+  request: ModeRequest | null = null;
+  animateConfirmation = false;
 
-  ngOnInit(): void {
-    this.loadDeviceStatus();
-    this.startAutoSlide();
+  get commandPending(): boolean {
+    return this.request?.phase === 'sending' || this.request?.phase === 'waiting';
   }
 
-
-  startAutoSlide() {
-    this.autoSlideInterval = setInterval(() => {
-      this.nextPanel();
-    }, this.autoSlideDelay);
+  get isConnected(): boolean {
+    return !!this.reading.value && ['EV_CONNECTED', 'WAITING_FOR_EV', 'READY_TO_CHARGE', 'CHARGING']
+      .includes(this.reading.value.connectionStatus);
   }
 
-  resetAutoSlide() {
-    clearInterval(this.autoSlideInterval);
-    this.startAutoSlide();
-  }
-
-  @HostListener('window:click')
-  @HostListener('window:keydown')
-  @HostListener('window:mousemove')
-  onUserInteraction() {
-    this.resetAutoSlide();
-  }
-
-  ngOnDestroy() {
-    if (this.autoSlideInterval) {
-      clearInterval(this.autoSlideInterval);
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!this.active) {
+      this.animateConfirmation = false;
     }
+    if (!changes['serialNumber'] && !changes['bearerToken']) {
+      return;
+    }
+    this.subscriptions.unsubscribe();
+    this.subscriptions = new Subscription();
+    this.reading = LOADING_READING;
+    this.request = null;
+    this.animateConfirmation = false;
+    this.readNumber = 0;
+    if (!this.serialNumber || !this.bearerToken) {
+      return;
+    }
+
+    const url = this.statusUrl('status');
+    const options = myzappiOptions(this.bearerToken);
+    this.subscriptions.add(observeReading(() => {
+      const readNumber = ++this.readNumber;
+      return this.http.get<DeviceStatus>(url, options).pipe(map(status => ({ ...status, readNumber })));
+    }, this.refresh, 15_000, this.session.paused$).subscribe(reading => {
+      this.reading = reading;
+      if (reading.state === 'paused') {
+        this.animateConfirmation = false;
+      }
+      const request = this.request;
+      if (reading.state === 'fresh' && reading.value && request &&
+          (request.phase === 'waiting' || request.phase === 'delayed') &&
+          reading.value.readNumber > request.confirmAfterRead && reading.value.mode === request.mode) {
+        this.confirmMode(request);
+      }
+    }));
   }
 
-  loadDeviceStatus() {
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.get<DeviceStatus>('https://api.myzappiunofficial.com/devices/' + this.serialNumber + '/status', options)
-      .subscribe(data => {
-        this.chargeAddedKwh = data.chargeAddedKwh;
-        this.chargeRate = data.chargeRateKw;
-        this.mode = data.mode;
-        this.isConnected = ['EV_CONNECTED', 'WAITING_FOR_EV', 'READY_TO_CHARGE', 'CHARGING'].includes(data.connectionStatus);
-
-        this.pushEnergySummary(data);
-        setTimeout(() => {
-          this.loadDeviceStatus();
-        }, this.refreshInterval);
-      },
-      error => {
-        console.log("failed to get device details " + error.status);
-        setTimeout(() => {
-          this.loadDeviceStatus();
-        }, this.refreshInterval);
-      });
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
-  nextPanel() {
-    this.currentPanelIndex = (this.currentPanelIndex + 1) % this.panels.length;
+  retry(): void {
+    this.refresh.next();
   }
 
-  previousPanel() {
-    this.currentPanelIndex = (this.currentPanelIndex - 1 + this.panels.length) % this.panels.length;
+  changeMode(mode: ChargeMode): void {
+    if (this.session.paused || !this.bearerToken || !this.reading.value || this.commandPending || this.reading.value.mode === mode) {
+      return;
+    }
+    const request: ModeRequest = { mode, phase: 'sending', confirmAfterRead: this.readNumber };
+    this.request = request;
+    this.animateConfirmation = false;
+    this.subscriptions.add(this.http.put<void>(this.statusUrl('mode'), { mode }, myzappiOptions(this.bearerToken))
+      .pipe(timeout({ first: 20_000 }))
+      .subscribe({
+        next: () => {
+          // A status request already in flight can still report the previous device state.
+          request.confirmAfterRead = this.readNumber;
+          request.phase = 'waiting';
+          this.waitTimer?.unsubscribe();
+          this.waitTimer = timer(45_000).subscribe(() => request.phase = 'delayed');
+          this.subscriptions.add(this.waitTimer);
+        },
+        error: error => {
+          request.phase = error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500
+            ? 'failed' : 'delayed';
+        }
+      }));
   }
 
-  pushEnergySummary(deviceStatus: DeviceStatus) {
-    const deviceEnergyUsage: DeviceEnergyUsage[] = [];
-    const device: DeviceEnergyUsage = {
-      deviceClass: deviceStatus.type,
-      serialNumber: deviceStatus.serialNumber,
-      usageRateKW: deviceStatus.chargeRateKw
-    };
-    deviceEnergyUsage.push(device);
-    const energySummary: EnergySummary = {
-      solarGenerationKW: deviceStatus.energy.solarGenerationKW,
-      consumingKW: deviceStatus.energy.consumingKW,
-      importingKW: deviceStatus.energy.importingKW,
-      exportingKW: deviceStatus.energy.exportingKW,
-      zappiChargeRate: deviceStatus.chargeRateKw,
-      deviceUsage: deviceEnergyUsage
-    };
-
-    this.energyOverviewService.updateEnergy(energySummary);
+  private statusUrl(action: 'status' | 'mode'): string {
+    return `${MYZAPPI_API}/devices/${encodeURIComponent(this.serialNumber)}/${action}`;
   }
 
-  updateDeviceMode(newMode: string) {
-    this.changeModeEnabled = false;
-    setTimeout(() => {
-      this.enabledChangeMode();
-    }, 20000);
-
-    let request: SetChargeMode = {
-      mode: newMode
-    };
-
-    var requestBody = JSON.stringify(request);
-
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.put<void>('https://api.myzappiunofficial.com/devices/' + this.serialNumber + '/mode', requestBody, options)
-      .subscribe(data => {
-        console.log("Switched device to status details: " + newMode);
-      },
-      error => {
-        console.log("failed to switch device to new mod " + error.status);
-      });
-  }
-
-  enabledChangeMode() {
-    this.changeModeEnabled = true;
-  }
-
-  isModeActive(mode: string): boolean {
-    return this.mode === mode;
-  }
-
-  isChangeModeEnabled(): boolean {
-    return this.changeModeEnabled;
-  }
-
-  changeMode(newMode: string): void {
-    // disable the buttons for 10 seconds
-    console.log("Switching to " + newMode);
-    // You can add any additional logic here before updating the mode
-    this.mode = newMode; // Update the mode based on the button clicked
-    // Optionally, you can also make an API call to update the mode on the server
-    this.updateDeviceMode(newMode);
+  private confirmMode(request: ModeRequest): void {
+    this.waitTimer?.unsubscribe();
+    request.phase = 'confirmed';
+    this.animateConfirmation = this.active && !this.document.hidden;
+    if (this.animateConfirmation) {
+      this.subscriptions.add(timer(540).subscribe(() => this.animateConfirmation = false));
+    }
   }
 }

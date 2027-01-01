@@ -17,6 +17,7 @@
   <script type="text/javascript">
     window.onAmazonLoginReady = function () {
       amazon.Login.setClientId('amzn1.application-oa2-client.d5625b3b0b334a388b07e0f70895ab84');
+      window.dispatchEvent(new Event('myzappi:amazon-ready'));
     };
     (function (d) {
       var a = d.createElement('script');
@@ -28,9 +29,7 @@
     })(document);
   </script>
 
-  <main>
-    <app-root></app-root>
-  </main>
+  <app-root></app-root>
   <footer>
     <a href="https://myzappi-site.s3.eu-west-1.amazonaws.com/termsOfService.html">Terms of Service</a>|
     <a href="https://myzappi-site.s3.eu-west-1.amazonaws.com/privacyStatement.html">Privacy Statement</a>

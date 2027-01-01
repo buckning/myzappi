@@ -1,3 +1,17 @@
-input[type="number"] {
-    width: 60px;
-}
+h4 { margin-block: 0 .75rem; }
+.schedule-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+fieldset { min-inline-size: 0; margin: 0; padding: .75rem; border: 1px solid var(--mz-border); border-radius: .75rem; }
+legend { font-weight: 650; }
+label { display: grid; gap: .25rem; margin-block: .5rem; }
+label :is(select, input:not([type='radio'])) { box-sizing: border-box; width: 100%; min-block-size: 2.75rem; min-inline-size: 0; margin: 0; }
+.time-zone { margin-block: 0 .25rem; color: var(--mz-muted); }
+.schedule-type, .weekdays, .form-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.schedule-type label { display: flex; align-items: center; min-block-size: 2.75rem; margin: 0; }
+.schedule-type input { margin: 0; accent-color: var(--mz-primary); }
+.weekdays button { min-inline-size: 2.75rem; }
+.form-actions { justify-content: flex-end; margin-block-start: .75rem; }
+.save, .weekdays [aria-pressed='true'] { color: var(--mz-surface); background: var(--mz-primary); }
+button:disabled { opacity: .58; cursor: default; }
+.error { color: var(--mz-danger); }
+
+@media (max-width: 38rem) { .schedule-form { grid-template-columns: 1fr; } }

@@ -1,27 +1,88 @@
-<div class="energy-usage-panel">
-  <h2>Energy Usage</h2>
-  <p class="subtitle">Historical energy flow for the selected day</p>
-
-  <div class="energy-usage-controls">
+<section class="daily-energy" aria-labelledby="daily-energy-heading">
+  <header class="day-header">
+    <div>
+      <h2 id="daily-energy-heading">Daily energy</h2>
+      <p class="muted time-zone">{{ zoneId }}</p>
+    </div>
     <div class="date-navigation">
-      <button type="button" aria-label="Previous day" (click)="moveDay(-1)">‹</button>
+      <button type="button" class="workspace-button" aria-label="Previous day" [disabled]="session.paused" (click)="moveDay(-1)">‹</button>
       <label>
         Date
-        <input type="date" [value]="selectedDate" [max]="todayDate" (change)="setDate($event)">
+        <input type="date" [value]="selectedDate" [max]="todayDate" [disabled]="session.paused" (change)="setDate($event)">
       </label>
-      <button type="button" aria-label="Next day" [disabled]="isTodaySelected()" (click)="moveDay(1)">›</button>
+      <button type="button" class="workspace-button" aria-label="Next day" [disabled]="session.paused || isTodaySelected()" (click)="moveDay(1)">›</button>
     </div>
-  </div>
-
-  @if (isLoadingEnergyUsage) {
-    <p class="energy-usage-message">Loading energy usage...</p>
+  </header>
+  @if (session.paused) {
+    <p class="muted" role="status">Daily energy updates are paused.</p>
   }
 
-  @if (energyUsageError) {
-    <p class="energy-usage-message error">Energy usage could not be loaded.</p>
-  }
+  <div class="daily-grid">
+    <app-energy-cost-panel
+      [date]="selectedDate"
+      [zoneId]="zoneId"
+      [bearerToken]="bearerToken"
+      [tariffRevision]="tariffRevision"
+      [today]="isTodaySelected()"
+      [readingsLoading]="usageState === 'loading'"
+      [readingsAvailable]="energyUsage ? energyUsage.readings.length > 0 : null">
+    </app-energy-cost-panel>
 
-  <div class="energy-usage-chart" [class.hidden]="isLoadingEnergyUsage || energyUsageError">
-    <canvas #energyUsageCanvas aria-label="Energy usage graph"></canvas>
+    <figure class="daily-history" aria-labelledby="daily-history-heading">
+      <h3 id="daily-history-heading">Power through the day</h3>
+      <p id="daily-power-scale" class="muted scale-note">Power in kW. Grid export runs below zero.</p>
+
+      @if (energyTotals; as totals) {
+        <ul class="chart-legend" aria-label="Chart series">
+          @for (series of chartSeries; track series.field) {
+            <li>
+              <button type="button" class="workspace-button series-toggle" [attr.aria-pressed]="isSeriesVisible($index)"
+                [disabled]="!chartRendered" (click)="toggleSeries($index)">
+                <span class="series-key" [style.background-color]="series.color" aria-hidden="true"></span>
+                <span>{{ series.label }}</span>
+                <span class="series-total"><strong>{{ totals[series.total] | number:'1.1-2' }}</strong> kWh</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="chart-frame">
+        <div class="chart-view" [class.is-rendered]="chartRendered" [attr.aria-hidden]="!chartRendered || allSeriesHidden || null">
+          <div class="power-plot">
+            <canvas #energyUsageCanvas role="img" aria-label="Power throughout the selected day"
+              aria-describedby="daily-power-scale daily-energy-summary"></canvas>
+          </div>
+          <div class="time-axis" [style.margin-inline-start.px]="axisGutter" [style.margin-inline-end.px]="plotRightPadding">
+            @for (mark of timeMarks; track $index) {
+              <span [style.left.%]="mark.position">{{ mark.label }}</span>
+            }
+          </div>
+        </div>
+        @if (!chartRendered) {
+          <div class="chart-message">
+            <p role="status">
+              @switch (usageState) {
+                @case ('error') { Energy readings could not be displayed. }
+                @case ('empty') { No energy readings for this day. }
+                @case ('loading') { {{ session.paused ? 'Energy readings will load after sign-in.' : 'Loading energy readings…' }} }
+                @default { Preparing the chart… }
+              }
+            </p>
+            @if (usageState === 'error') {
+              <button type="button" class="workspace-button" [disabled]="session.paused" (click)="loadEnergyUsage()">Retry energy readings</button>
+            }
+          </div>
+        } @else if (allSeriesHidden) {
+          <div class="chart-message"><p role="status">Select a series to show its readings.</p></div>
+        }
+      </div>
+
+      @if (chartRendered) {
+        <figcaption id="daily-energy-summary" class="muted">
+          {{ isTodaySelected() ? 'Totals so far today.' : 'Totals for the selected day.' }} Gaps show missing readings. Select a series to show or hide it.
+        </figcaption>
+      }
+    </figure>
   </div>
-</div>
+</section>

@@ -1,20 +1,27 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { of, Subject } from 'rxjs';
+import { Automation } from '../automation.interface';
+import { AutomationService } from '../automation.service';
 import { AutomationDialogComponent } from './automation-dialog.component';
 
 describe('AutomationDialogComponent', () => {
   let component: AutomationDialogComponent;
   let fixture: ComponentFixture<AutomationDialogComponent>;
-  let dialogRef: jasmine.SpyObj<MatDialogRef<AutomationDialogComponent>>;
+  let dialogRef: jasmine.SpyObj<MatDialogRef<AutomationDialogComponent, boolean>>;
+  let automationService: jasmine.SpyObj<AutomationService>;
 
   beforeEach(() => {
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    automationService = jasmine.createSpyObj('AutomationService', ['create']);
+    automationService.create.and.returnValue(of({} as Automation));
     TestBed.configureTestingModule({
       imports: [FormsModule],
       declarations: [AutomationDialogComponent],
       providers: [
         { provide: MatDialogRef, useValue: dialogRef },
+        { provide: AutomationService, useValue: automationService },
         {
           provide: MAT_DIALOG_DATA,
           useValue: {
@@ -39,11 +46,12 @@ describe('AutomationDialogComponent', () => {
 
     component.submit();
 
-    expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({
+    expect(automationService.create).toHaveBeenCalledWith('Bearer token', jasmine.objectContaining({
       predicate: jasmine.objectContaining({ type: 'ENERGY_EXPORTING_KW' }),
       action: jasmine.objectContaining({ type: 'setChargeMode' })
     }));
-    const payload = dialogRef.close.calls.mostRecent().args[0];
+    expect(dialogRef.close).toHaveBeenCalledOnceWith(true);
+    const payload = automationService.create.calls.mostRecent().args[1];
     expect(Object.prototype.hasOwnProperty.call(payload, 'name')).toBeFalse();
   });
 
@@ -116,7 +124,7 @@ describe('AutomationDialogComponent', () => {
 
     component.submit();
 
-    expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({
+    expect(automationService.create).toHaveBeenCalledWith('Bearer token', jasmine.objectContaining({
       predicate: jasmine.objectContaining({ target: '10000001' }),
       action: jasmine.objectContaining({ target: '10000001' })
     }));
@@ -158,7 +166,7 @@ describe('AutomationDialogComponent', () => {
     component.onPredicateValueChange(2.5);
     component.submit();
 
-    expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({
+    expect(automationService.create).toHaveBeenCalledWith('Bearer token', jasmine.objectContaining({
       predicate: jasmine.objectContaining({ value: '2.5' })
     }));
   });
@@ -264,5 +272,22 @@ describe('AutomationDialogComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.close-button')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Cancel');
+  });
+
+  it('suppresses a duplicate submit and keeps the draft open on a failed save', () => {
+    const request = new Subject<Automation>();
+    automationService.create.and.returnValue(request);
+    fixture.detectChanges();
+    component.onPredicateValueChange(3.5);
+
+    component.submit();
+    component.submit();
+    expect(automationService.create).toHaveBeenCalledTimes(1);
+    expect(component.saving).toBeTrue();
+    request.error({ status: 503 });
+    expect(component.saving).toBeFalse();
+    expect(component.predicate.value).toBe('3.5');
+    expect(component.errorMessage).toContain('Could not save');
+    expect(dialogRef.close).not.toHaveBeenCalled();
   });
 });

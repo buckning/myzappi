@@ -1,0 +1,47 @@
+<h2 mat-dialog-title id="session-reauth-title">Your Amazon session has expired</h2>
+<mat-dialog-content>
+  <p id="session-reauth-description">
+    @if (confirmingReopen) {
+      Sign in again to open a fresh MyZappi session.
+    } @else if (renewalAvailable) {
+      Your changes are still here. Sign in with Amazon to resume saving changes and using live controls.
+    } @else {
+      This tab can’t reconnect. Sign in again to open a fresh MyZappi session. You can also go back to review your draft.
+    }
+  </p>
+  @if (confirmingReopen) {
+    <p role="alert">Reopening will discard unsaved changes in this tab.</p>
+  }
+  @if (signingIn) {
+    <p role="status">Continue in the Amazon window.</p>
+  }
+  @if (reopening) {
+    <p role="status">Continue in the Amazon window. MyZappi will reopen after sign-in.</p>
+  }
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  @if (confirmingReopen) {
+    <button type="button" id="reauth-keep-draft" class="workspace-button" [disabled]="reopening"
+            mat-dialog-close="review-draft">Back to draft</button>
+    <button type="button" id="reauth-confirm-reopen" class="workspace-button workspace-button--danger"
+            [disabled]="reopening" (click)="confirmReopen()">Discard changes and sign in</button>
+    @if (reopening) {
+      <button type="button" class="workspace-button" (click)="cancelSignIn()">Cancel sign-in</button>
+    }
+  } @else if (renewalAvailable) {
+    @if (signingIn) {
+      <button type="button" class="workspace-button" (click)="cancelSignIn()">Cancel sign-in</button>
+    } @else if (error) {
+      <button type="button" id="reauth-keep-draft" class="workspace-button" mat-dialog-close="review-draft">Back to draft</button>
+      <button type="button" id="reauth-reopen" class="workspace-button" (click)="requestReopen()">Sign in and reopen</button>
+    }
+    <button type="button" id="reauth-amazon" class="workspace-button session-sign-in"
+            [disabled]="signingIn" (click)="signIn()">Sign in with Amazon</button>
+  } @else {
+    <button type="button" id="reauth-keep-draft" class="workspace-button" mat-dialog-close="review-draft">Back to draft</button>
+    <button type="button" id="reauth-reopen" class="workspace-button session-sign-in" (click)="requestReopen()">Sign in and reopen</button>
+  }
+</mat-dialog-actions>

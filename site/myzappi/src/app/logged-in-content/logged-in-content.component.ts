@@ -1,111 +1,118 @@
-import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { CookieService } from 'ngx-cookie-service';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output, QueryList, ViewChild, ViewChildren } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { map, of, switchMap } from 'rxjs';
 import { Device } from '../device.interface';
 import { deviceClassLabel } from '../automation-labels';
-
-declare const amazon: any;
+import { MYZAPPI_API, myzappiOptions } from '../myzappi-api';
+import { LibbiPanelComponent } from '../libbi-panel/libbi-panel.component';
+import { RegisterPanelComponent } from '../register-panel/register-panel.component';
+import { SchedulesPanelComponent } from '../schedules-panel/schedules-panel.component';
+import { TariffPanelComponent } from '../tariff-panel/tariff-panel.component';
 
 @Component({
-    selector: 'app-logged-in-content',
-    templateUrl: './logged-in-content.component.html',
-    styleUrls: ['./logged-in-content.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+  selector: 'app-logged-in-content',
+  templateUrl: './logged-in-content.component.html',
+  styleUrls: ['./logged-in-content.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class LoggedInContentComponent implements OnInit {
-  @Input() public bearerToken: any;
-  hubDetails: any;
-  registered: any;
+  @Input() bearerToken = '';
+  @Output() readonly logoutEvent = new EventEmitter<void>();
+  @ViewChild(TariffPanelComponent) private tariffEditor?: TariffPanelComponent;
+  @ViewChild(SchedulesPanelComponent) private schedulesEditor?: SchedulesPanelComponent;
+  @ViewChild(RegisterPanelComponent) private registration?: RegisterPanelComponent;
+  @ViewChildren(LibbiPanelComponent) private libbiPanels?: QueryList<LibbiPanelComponent>;
+
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private discoveryPending = false;
+  private selectedSerialNumber = '';
+
+  registered: boolean | null = null;
   devices: Device[] = [];
   loadingDevices = true;
-  registeredThisSession = false;
-  tariffsRegistered = false;
-  @Output() public logoutEvent = new EventEmitter();
-  @Output() public registeredStatusChange = new EventEmitter<boolean>();
-  @Output() public tariffUpdatedEvent = new EventEmitter<boolean>();
+  disconnecting = false;
+  discoveryConfirmed = false;
+  hubError = '';
+  hubNotice = '';
+  tariffRevision = 0;
 
-  constructor(private http: HttpClient, private cookieService: CookieService) { }
+  get dashboardReady(): boolean {
+    return this.registered === true && !this.discoveryPending;
+  }
+
+  get hasOpenDraft(): boolean {
+    const registration = this.registration;
+    return !!this.tariffEditor?.draft || this.schedulesEditor?.creating === true ||
+      (!!registration && !registration.registrationComplete && (registration.serialNumberValid || registration.apiKeyValid)) ||
+      (this.libbiPanels?.some(panel => !!panel.email || !!panel.password) ?? false);
+  }
+
+  get activeSerialNumber(): string | undefined {
+    return (this.devices.find(device => device.serialNumber === this.selectedSerialNumber) ?? this.devices[0])?.serialNumber;
+  }
 
   ngOnInit(): void {
     this.getDeploymentDetails();
   }
 
-  logOut() {
-    console.log("Logging you out from LWA and myzappi");
-    amazon.Login.logout();
-    this.logoutEvent.emit('');
+  selectDevice(serialNumber: string): void {
+    this.selectedSerialNumber = serialNumber;
   }
 
-  getDeploymentDetails() {
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.get<Device[]>('https://api.myzappiunofficial.com/v2/hub', options)
-      .subscribe(data => {
+  getDeploymentDetails(refreshed = false): void {
+    this.loadingDevices = true;
+    this.hubError = '';
+    const options = myzappiOptions(this.bearerToken);
+    this.http.get<Device[]>(`${MYZAPPI_API}/v2/hub`, options).pipe(
+      switchMap(devices => devices.length > 0 || this.registered === true
+        ? of({ devices, hubRegistered: true })
+        : this.http.get<{ hubRegistered: boolean }>(`${MYZAPPI_API}/account/summary`, options)
+          .pipe(map(({ hubRegistered }) => ({ devices, hubRegistered })))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: ({ devices, hubRegistered }) => {
         this.loadingDevices = false;
-        this.devices = data;
-        this.registered = this.devices.length > 0;
-        this.registeredStatusChange.emit(this.registered);
-        this.hubDetails = {};
-        this.hubDetails = this.devices;
-        
-        for (const device of this.devices) {
-          if (device.deviceClass === "ZAPPI") {
-            this.hubDetails.zappiSerialNumber = device.serialNumber;
-          } else if (device.deviceClass === "EDDI") {
-            this.hubDetails.eddiSerialNumber = device.serialNumber;
-          } else if (device.deviceClass === "LIBBI") {
-            this.hubDetails.libbiSerialNumber = device.serialNumber;
-          }
+        const previousSerialNumber = this.activeSerialNumber;
+        this.devices = devices;
+        this.selectedSerialNumber = devices.find(device => device.serialNumber === previousSerialNumber)?.serialNumber ?? devices[0]?.serialNumber ?? '';
+        this.registered = hubRegistered;
+        if (this.discoveryPending && hubRegistered) {
+          this.discoveryConfirmed = true;
+          this.discoveryPending = false;
+        }
+        if (refreshed) {
+          this.hubNotice = 'Device list refreshed.';
         }
       },
-      error => {
-        this.loadingDevices = false;
-        if (error.status === 401) {
-          console.log("You are not logged in")
-          this.logoutEvent.emit('');
-        }
-      });
+      error: () => this.handleHubError('Couldn’t load your devices. You can retry the device list.')
+    });
   }
 
-  triggerRefresh() {
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.post<Device[]>('https://api.myzappiunofficial.com/hub/refresh', '', options)
-      .subscribe(data => {
-        this.getDeploymentDetails();
-      },
-      error => {
-        this.loadingDevices = false;
-        if (error.status === 401) {
-          console.log("You are not logged in")
-          this.logoutEvent.emit('');
-        }
-      });
-  }
-
-  registeredEvent() {
-    console.log('Received register event');
+  registeredEvent(): void {
     this.registered = true;
-    this.registeredStatusChange.emit(true);
-    this.registeredThisSession = true;
+    this.discoveryPending = true;
     this.getDeploymentDetails();
   }
 
-  refreshDeploymentDetails() {
-    console.log("Refreshing...");
+  refreshDeploymentDetails(): void {
+    if (this.loadingDevices || this.disconnecting) {
+      return;
+    }
     this.loadingDevices = true;
-    this.triggerRefresh();
+    this.hubError = '';
+    this.hubNotice = '';
+    this.http.post(`${MYZAPPI_API}/hub/refresh`, '', myzappiOptions(this.bearerToken))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => this.getDeploymentDetails(true),
+        error: () => this.handleHubError('Couldn’t refresh your devices. Try again.')
+      });
   }
 
-  tariffChangeEvent() {
-    console.log("Tariffs were changed");
-    this.tariffsRegistered = true;
-    this.tariffUpdatedEvent.emit(true); // Notify app component that tariffs have been updated
+  tariffChangeEvent(): void {
+    this.tariffRevision++;
   }
 
   deviceDisplayName(device: Device): string {
@@ -121,18 +128,30 @@ export class LoggedInContentComponent implements OnInit {
     return this.devices.some(device => device.deviceClass === 'ZAPPI');
   }
 
-  deleteZappi() {
-    this.loadingDevices = true;
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.delete('https://api.myzappiunofficial.com/hub', options)
-      .subscribe(data => {
-        console.log("Deleted Zappi");
-        this.hubDetails = null;
-        this.registered = false;
-        this.registeredStatusChange.emit(false);
+  disconnectHub(): void {
+    if (this.disconnecting || this.loadingDevices || !this.registered) {
+      return;
+    }
+    this.disconnecting = true;
+    this.hubError = '';
+    this.hubNotice = '';
+    this.http.delete(`${MYZAPPI_API}/hub`, myzappiOptions(this.bearerToken))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.disconnecting = false;
+          this.registered = false;
+          this.devices = [];
+          this.discoveryConfirmed = false;
+          this.discoveryPending = false;
+          this.selectedSerialNumber = '';
+        },
+        error: () => this.handleHubError('Couldn’t disconnect your hub. Your device list is still available.')
       });
+  }
+
+  private handleHubError(message: string): void {
+    this.loadingDevices = false;
+    this.disconnecting = false;
+    this.hubError = message;
   }
 }

@@ -1,20 +1,22 @@
-<header class="floating-header-container">
-  <div>
-    <!-- Simplified approach -->
-    <img src="assets/images/myzappi-icon-floating-bar.png" alt="My Zappi Logo" class="header-logo">
-  </div>
-  @if (showEnergyCost) {
-    <div class="energy-cost-container">
-      <span [ngClass]="energyCostClass">{{ costType }}: {{ energyCost }}</span>
+<header class="workspace-header">
+  <a class="skip-link" [href]="sectionLink('main-content')">Skip to content</a>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="workspace-brand-mark"><img [src]="logoUrl" alt=""></span>
+      <span>MyZappi</span>
     </div>
-  }
-  @if (!showEnergyCost) {
-    <div class="energy-cost-placeholder"></div>
-  }
-  <div class="logout-container">
-    <button (click)="onLogout()" class="logout-button">
-      <img src="assets/images/logout.png" alt="Logout" class="logout-icon">
-      Logout
-    </button>
+
+    @if (showNavigation) {
+      <nav class="section-nav" aria-label="Dashboard sections">
+        <a [href]="sectionLink('dashboard-overview')">Overview</a>
+        <a [href]="sectionLink('dashboard-devices')">Devices</a>
+        <a [href]="sectionLink('dashboard-plans')">Plans</a>
+        <a [href]="sectionLink('dashboard-settings')">Settings</a>
+      </nav>
+    }
+
+    <div class="account-actions">
+      <button type="button" (click)="onLogout()" class="workspace-button logout-button">Sign out</button>
+    </div>
   </div>
 </header>
