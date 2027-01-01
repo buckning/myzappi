@@ -1,0 +1,5 @@
+.help-content { padding-block-end: .5rem; }
+.help-content details { border-block-start: 1px solid var(--mz-border); }
+.help-content summary { padding-block: .75rem; min-block-size: 1.25rem; color: var(--mz-primary); font-weight: 600; cursor: pointer; }
+.help-content p, .help-content ul { margin-block: .5rem; }
+.help-content li + li { margin-block-start: .35rem; }

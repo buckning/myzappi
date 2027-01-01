@@ -1,97 +1,92 @@
-<form class="dialog-container" (ngSubmit)="submit()">
-  <div class="dialog-header">
-    <h2>Automation</h2>
-  </div>
+<form class="automation-editor" (ngSubmit)="submit()" novalidate>
+  <header>
+    <h2 id="automation-dialog-title">New automation</h2>
+    <p>Checks about every five minutes.</p>
+  </header>
+  <div class="rule-fields">
+    <fieldset [disabled]="saving">
+      <legend>When</legend>
+      <label for="predicate-type">Metric</label>
+      <select id="predicate-type" name="predicateType" [(ngModel)]="predicate.type" (change)="onPredicateTypeChange()" required>
+        @for (option of options.predicates; track option.type) {
+          <option [value]="option.type">{{ predicateDisplayLabel(option.type) }}</option>
+        }
+      </select>
 
-  <div class="dialog-subheader">
-    <div class="device-context">
-      <span>{{actionDisplayLabel(action.type) || 'Action'}}</span>
-      <span class="context-separator">•</span>
-      <span>{{selectedPredicate()?.requiresTarget ? 'Device rule' : 'Energy rule'}}</span>
-    </div>
-  </div>
-
-  <div class="dialog-content">
-    <h3>When</h3>
-    <label for="predicate-type">Metric</label>
-    <select id="predicate-type" name="predicateType" [(ngModel)]="predicate.type" (change)="onPredicateTypeChange()" required>
-      @for (option of options.predicates; track option) {
-        <option [value]="option.type">{{predicateDisplayLabel(option.type)}}</option>
-      }
-    </select>
-
-    @if (selectedPredicate()?.requiresTarget) {
-      <div>
-        <label [attr.for]="hasMultiplePredicateTargets() ? 'predicate-target' : null">Device</label>
+      @if (selectedPredicate()?.requiresTarget) {
         @if (hasMultiplePredicateTargets()) {
-          <select
-            id="predicate-target" name="predicateTarget" [(ngModel)]="predicate.target" required>
-            @for (device of predicateTargets(); track device) {
-              <option [value]="device.serialNumber">{{deviceLabel(device)}}</option>
+          <label for="predicate-target">Device</label>
+          <select id="predicate-target" name="predicateTarget" [(ngModel)]="predicate.target" required>
+            @for (device of predicateTargets(); track device.serialNumber) {
+              <option [value]="device.serialNumber">{{ deviceLabel(device) }}</option>
             }
           </select>
         } @else {
-          <div class="readonly-target">{{selectedPredicateTargetLabel()}}</div>
+          <div class="current-target">Device · {{ selectedPredicateTargetLabel() }}</div>
         }
-      </div>
-    }
-
-    <label for="predicate-operator">Operator</label>
-    <select id="predicate-operator" name="operator" [(ngModel)]="predicate.operator" required>
-      @for (operator of options.operators; track operator) {
-        <option [value]="operator">{{operatorDisplayLabel(operator)}}</option>
       }
-    </select>
 
-    <label for="predicate-value">{{predicateValueLabel()}}</label>
-    <input id="predicate-value" name="predicateValue" [type]="predicateValueInputType()"
-      [attr.step]="predicateValueStep()" [attr.inputmode]="isNumericPredicateValue() ? 'decimal' : null"
-      [ngModel]="predicate.value" (ngModelChange)="onPredicateValueChange($event)" required>
-    @if (predicateValueError()) {
-      <div class="validation-message">{{predicateValueError()}}</div>
-    }
-
-    <h3>Then</h3>
-    <label for="action-type">Action</label>
-    <select id="action-type" name="actionType" [(ngModel)]="action.type" (change)="onActionTypeChange()" required>
-      @for (option of options.actions; track option) {
-        <option [value]="option.type">{{actionDisplayLabel(option.type)}}</option>
-      }
-    </select>
-
-    <label [attr.for]="hasMultipleActionTargets() ? 'action-target' : null">Device</label>
-    @if (hasMultipleActionTargets()) {
-      <select
-        id="action-target" name="actionTarget" [(ngModel)]="action.target" required>
-        @for (device of actionTargets(); track device) {
-          <option [value]="device.serialNumber">{{deviceLabel(device)}}</option>
+      <label for="predicate-operator">Comparison</label>
+      <select id="predicate-operator" name="operator" [(ngModel)]="predicate.operator" required>
+        @for (operator of options.operators; track operator) {
+          <option [value]="operator">{{ operatorDisplayLabel(operator) }}</option>
         }
       </select>
-    } @else {
-      <div class="readonly-target">{{selectedActionTargetLabel()}}</div>
-    }
 
-    @if (selectedAction()?.allowedValues?.length) {
-      <label for="action-value-select">{{actionValueLabel()}}</label>
-      <select id="action-value-select" name="actionValueSelect" [(ngModel)]="action.value" required>
-        @for (value of selectedAction()?.allowedValues; track value) {
-          <option [value]="value">{{valueDisplayLabel(value)}}</option>
+      <label for="predicate-value">{{ predicateValueLabel() }}</label>
+      <input id="predicate-value" name="predicateValue" [type]="predicateValueInputType()"
+        [attr.step]="predicateValueStep()" [attr.inputmode]="isNumericPredicateValue() ? 'decimal' : null"
+        [ngModel]="predicate.value" (ngModelChange)="onPredicateValueChange($event)"
+        [attr.aria-describedby]="predicateValueError() ? 'predicate-error' : null" required>
+      @if (predicateValueError(); as error) {
+        <p class="validation-message" id="predicate-error">{{ error }}</p>
+      }
+    </fieldset>
+
+    <fieldset [disabled]="saving">
+      <legend>Then</legend>
+      <label for="action-type">Action</label>
+      <select id="action-type" name="actionType" [(ngModel)]="action.type" (change)="onActionTypeChange()" required>
+        @for (option of options.actions; track option.type) {
+          <option [value]="option.type">{{ actionDisplayLabel(option.type) }}</option>
         }
       </select>
-    } @else {
-      <label for="action-value-input">{{actionValueLabel()}}</label>
-      <input id="action-value-input" name="actionValueInput" type="number"
-        [ngModel]="action.value" (ngModelChange)="onActionValueChange($event)"
-        [attr.min]="selectedAction()?.min ?? null" [attr.max]="selectedAction()?.max ?? null" required>
-    }
 
-    @if (actionValueError()) {
-      <div class="validation-message">{{actionValueError()}}</div>
-    }
+      @if (hasMultipleActionTargets()) {
+        <label for="action-target">Device</label>
+        <select id="action-target" name="actionTarget" [(ngModel)]="action.target" required>
+          @for (device of actionTargets(); track device.serialNumber) {
+            <option [value]="device.serialNumber">{{ deviceLabel(device) }}</option>
+          }
+        </select>
+      } @else {
+        <div class="current-target">Device · {{ selectedActionTargetLabel() }}</div>
+      }
+
+      @if (selectedAction()?.allowedValues?.length) {
+        <label for="action-value-select">{{ actionValueLabel() }}</label>
+        <select id="action-value-select" name="actionValueSelect" [(ngModel)]="action.value" required>
+          @for (value of selectedAction()?.allowedValues; track value) {
+            <option [value]="value">{{ valueDisplayLabel(value) }}</option>
+          }
+        </select>
+      } @else {
+        <label for="action-value-input">{{ actionValueLabel() }}</label>
+        <input id="action-value-input" name="actionValueInput" type="number"
+          [ngModel]="action.value" (ngModelChange)="onActionValueChange($event)"
+          [attr.min]="selectedAction()?.min ?? null" [attr.max]="selectedAction()?.max ?? null"
+          [attr.aria-describedby]="actionValueError() ? 'action-error' : null" required>
+      }
+      @if (actionValueError(); as error) {
+        <p class="validation-message" id="action-error">{{ error }}</p>
+      }
+    </fieldset>
   </div>
-
-  <div class="dialog-actions">
-    <button type="button" class="destructiveButton" (click)="cancel()">Cancel</button>
-    <button type="submit" class="confirmButton" [disabled]="!canSave()">Save</button>
+  @if (errorMessage) { <p class="validation-message" role="alert">{{ errorMessage }}</p> }
+  <div class="editor-actions">
+    <button type="button" class="workspace-button" (click)="cancel()" [disabled]="saving">Cancel</button>
+    <button type="submit" class="workspace-button save" [disabled]="!canSave()">
+      {{ saving ? 'Creating…' : 'Create automation' }}
+    </button>
   </div>
 </form>

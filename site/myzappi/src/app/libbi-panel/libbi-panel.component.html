@@ -1,78 +1,76 @@
-<div class="zappi-panel">
-    <div class="libbi-panel-body">
-        <img src="assets/images/batteryFullBlack.png" alt="Battery Status" class="main-battery-icon" />
+<article class="device-card">
+  <header class="device-card-header">
+    <div><h3>Libbi</h3><span class="reading-time">{{ serialNumber }}</span></div>
+    @if (reading.value; as status) { <span class="device-state">{{ status.stateDescription }}</span> }
+  </header>
 
-        <div class="libbi-device-info">
-            <p class="libbi-name">Libbi</p>
-            <p class="libbi-serial-number">{{serialNumber}}</p>
-        </div>
+  @if (reading.value; as status) {
+    <div class="device-readings">
+      <div>
+        <strong>{{ status.stateOfChargePercentage }}<small>%</small></strong>
+        <span>State of charge</span>
+        <meter min="0" max="100" [value]="status.stateOfChargePercentage" aria-label="Battery state of charge"></meter>
+      </div>
+      <div><b>{{ status.diversionAmountKW | number:'1.1-1' }} kW</b><span>Battery power</span></div>
+    </div>
+  }
+  @if (reading.readAt; as readAt) {
+    <div class="reading-notice">
+      <span class="reading-time">Last read {{ readAt | date:'shortTime' }}</span>
+      @if (reading.state === 'fresh') { <button type="button" class="workspace-button" (click)="retry()">Refresh status</button> }
+    </div>
+  }
+  @if (reading.state === 'loading') { <p role="status">Reading Libbi status…</p> }
+  @if (reading.state === 'paused') {
+    <p class="reading-notice" role="status">Updates paused. {{ reading.value ? 'Showing the last available status.' : 'No Libbi status is available yet.' }}</p>
+  } @else if (reading.state === 'stale' || reading.state === 'unavailable') {
+    <div class="reading-notice">
+      <span role="status">{{ reading.state === 'stale' ? 'Showing the last available status.' : 'Libbi status is unavailable.' }}</span>
+      <button type="button" class="workspace-button" (click)="retry()">Retry</button>
+    </div>
+  }
 
-        <p class="libbi-charge">{{stateOfCharge}}%</p>
-        <p class="libbi-state">{{libbiState}} {{diversionAmountKW}} kW</p>
-    </div>
-    <div class="charge-controls">
-        <div class="libbi-toggles" *ngIf="registrationComplete === true">
-            <div class="libbi-toggle-row">
-                <p class="toggle-label">Libbi state: </p>
-                <span class="toggle-value">{{libbiState}}</span>
-                <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="libbiSetEnabledActionPanelComponent"></app-inline-schedule-panel>
-            </div>
-            <div class="libbi-toggle-row">
-                <p class="toggle-label">Charge from grid:</p>
-                <span class="toggle-value">{{chargeFromGrid ? 'Enabled' : 'Disabled'}}</span>
-                <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="libbiSetChargeFromGridActionPanelComponent"></app-inline-schedule-panel>
-            </div>
-            <div class="libbi-toggle-row">
-                <p class="toggle-label">Charge target:</p>
-                <span class="toggle-value">{{energyTargetPercentage}}% ({{energyTargetKWh}} kWh)</span>
-                <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="libbiSetChargeTargetActionPanelComponent"></app-inline-schedule-panel>
-            </div>
+  @switch (accountState) {
+    @case ('linked') {
+      <h4>Battery schedules</h4>
+      <div class="device-schedule">
+        <span>Battery state</span>
+        <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="enabledAction"></app-inline-schedule-panel>
+      </div>
+      <div class="device-schedule">
+        <div>Charge from grid
+          @if (reading.value; as status) { <span class="reading-time">{{ status.chargeFromGridEnabled ? 'Enabled' : 'Disabled' }}</span> }
         </div>
-        
-        <div class="registration-container" *ngIf="registrationComplete === false">
-            <h3>Enter myenergi credentials</h3>
-            <p class="registration-text">
-                Unlock more Libbi functionality by entering your myenergi myaccount details. 
-                These are the credentials you use to access https://myaccount.myenergi.com
-            </p>
-            <form id="loginCodeForm">
-                <div class="myenergiInputPanel">
-                    <label for="emailAddress">myenergi account email address:</label>
-                    <input class="myenergiEmailInput" type="text" [(ngModel)]="emailAddressText" name="emailAddress" autocomplete="off" required>
-                </div>
-                <div class="myenergiInputPanel">
-                    <label for="password">myenergi account passsword:</label>
-                    <input class="myenergiEmailInput" type="password" [(ngModel)]="passwordText" name="password" autocomplete="off" required>
-                </div>
-                <div class="form-button-container">
-                    <button class="confirmButton" (click)="registerMyEnergiAccount()" [disabled]="registerButtonDisabled" type="button"
-                        id="submitBtn">Submit</button>
-                </div>
-            </form>
-            
-            <div id="messageContainer" *ngIf="messageText !== ''">
-                <div class="errorMessage">{{messageText}}</div>
-            </div>
+        <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="chargeFromGridAction"></app-inline-schedule-panel>
+      </div>
+      <div class="device-schedule">
+        <div>Charge target
+          @if (reading.value; as status) { <span class="reading-time">{{ status.energyTargetPercentage }}% ({{ status.energyTargetKWh }} kWh)</span> }
         </div>
-    </div>
-    
-    <div class="quote-container">
-        <app-quote-carousel>
-            <ng-template #carouselItem>
-                "Alexa, ask my battery for the state of charge"
-            </ng-template>
-          
-            <ng-template #carouselItem>
-                "Alexa, ask my battery to enable"
-            </ng-template>
-          
-            <ng-template #carouselItem>
-                "Alexa, ask my battery to disable"
-            </ng-template>
-    
-            <ng-template #carouselItem>
-                "Alexa, ask my battery to set charge target to 100%"
-            </ng-template>
-          </app-quote-carousel>
-    </div>
-</div>
+        <app-inline-schedule-panel [bearerToken]="bearerToken" [serialNumber]="serialNumber" [actionComponentType]="chargeTargetAction"></app-inline-schedule-panel>
+      </div>
+    }
+    @case ('unlinked') {
+      <details class="device-help">
+        <summary>Connect your myenergi account</summary>
+        <p>Connect your account to schedule changes to battery state, grid charging or charge target.</p>
+        <form class="libbi-account" #accountForm="ngForm" (ngSubmit)="linkAccount()">
+          <label>myenergi email<input name="email" type="email" autocomplete="username" [(ngModel)]="email" required email></label>
+          <label>myenergi password<input name="password" type="password" autocomplete="current-password" [(ngModel)]="password" required></label>
+          <button class="workspace-button" type="submit" [disabled]="session.paused || accountForm.invalid || linking">{{ linking ? 'Connecting…' : 'Connect account' }}</button>
+          @if (accountError) { <p role="alert">{{ accountError }}</p> }
+        </form>
+      </details>
+    }
+    @case ('unavailable') {
+      <div class="reading-notice"><span role="status">Couldn’t check battery scheduling access.</span><button type="button" class="workspace-button" [disabled]="session.paused" (click)="readAccount()">Retry</button></div>
+    }
+  }
+
+  <details class="device-help"><summary>Alexa commands</summary>
+    <ul>
+      <li>“Alexa, ask my battery for the state of charge.”</li>
+      <li>“Alexa, ask my battery to set charge target to 100%.”</li>
+    </ul>
+  </details>
+</article>

@@ -1,130 +1,143 @@
 @if (registered === false) {
-  <div>
+  <div class="dashboard-shell">
     <app-register-panel [bearerToken]="bearerToken" (registeredEvent)="registeredEvent()"></app-register-panel>
   </div>
-}
-
-@if (hubDetails == null && registered !== false) {
-  <div class="tile">
-    <p>
-      Loading your details...
-    </p>
+} @else if (!dashboardReady) {
+  <div class="dashboard-shell">
+    @if (hubError) {
+      <div class="reading-notice workspace-loading"><span role="alert">{{ hubError }}</span><button type="button" class="workspace-button" (click)="getDeploymentDetails()">Retry</button></div>
+    } @else {
+      <p class="workspace-loading" role="status">Loading your details...</p>
+    }
   </div>
-}
-
-@if (registered === true && hubDetails !== null) {
-  <div>
-    @if (registeredThisSession === true) {
-      <div>
-        <app-help-panel></app-help-panel>
-      </div>
-    }
-
-    <br>
-    <app-energy-stats-panel [bearerToken]="bearerToken"></app-energy-stats-panel>
-    <br>
-    @if (hasZappiDevice()) {
-      <app-energy-usage-panel [bearerToken]="bearerToken"></app-energy-usage-panel>
-      <br>
-    }
-
-    @if (loadingDevices === false && devices && devices.length > 0) {
-      @for (device of devices; track device.serialNumber) {
-        @if (device.deviceClass === 'ZAPPI') {
-          <br>
-          <app-zappi-panel
-            [serialNumber]="device.serialNumber"
-            [bearerToken]="bearerToken">
-          </app-zappi-panel>
-        }
-
-        @if (device.deviceClass === 'LIBBI') {
-          <br>
-          <app-libbi-panel
-            [serialNumber]="device.serialNumber"
-            [bearerToken]="bearerToken">
-          </app-libbi-panel>
-        }
-
-        @if (device.deviceClass === 'EDDI') {
-          <br>
-          <app-eddi-panel
-            [serialNumber]="device.serialNumber"
-            [bearerToken]="bearerToken">
-          </app-eddi-panel>
-        }
-      }
-    }
-
-    <br>
-    <app-schedules-panel [bearerToken]="bearerToken" [hubDetails]="hubDetails"></app-schedules-panel>
-    <br>
-    <app-automations-panel [bearerToken]="bearerToken" [hubDetails]="hubDetails"></app-automations-panel>
-    <br>
-    <app-tariff-panel [bearerToken]="bearerToken" (tariffChangeEvent)="tariffChangeEvent()"></app-tariff-panel>
-    <br>
-
-    <div class="tile" data-testid="registered-devices-panel">
-      <div>
-        <h1>Devices</h1>
-      </div>
-
-      @if (loadingDevices === true) {
-        <div>
-          <p>
-            Loading your devices...
-          </p>
+} @else {
+  <div class="dashboard-shell">
+    <h1 class="dashboard-title">Home energy</h1>
+    @if (discoveryConfirmed) {
+      <section class="discovery-confirmation workspace-loading" aria-labelledby="discovery-title">
+        <div role="status">
+          <h2 id="discovery-title">Hub connected</h2>
+          @if (devices.length) {
+            <p>Found {{ devices.length }} {{ devices.length === 1 ? 'device' : 'devices' }} on your hub.</p>
+          } @else {
+            <p>Your hub is connected. Refresh from Settings to check for devices.</p>
+          }
         </div>
-      }
+        <button type="button" class="workspace-button" (click)="discoveryConfirmed = false">Dismiss</button>
+      </section>
+    }
 
-      @if (loadingDevices === false) {
-        @if (devices && devices.length > 0) {
-          <ul class="registeredDeviceList">
+    <div class="dashboard-overview">
+      <section id="dashboard-overview" class="overview-section" aria-label="Overview" tabindex="-1">
+        <app-energy-stats-panel [bearerToken]="bearerToken"></app-energy-stats-panel>
+      </section>
+
+      <section id="dashboard-devices" class="devices-section dashboard-group" aria-labelledby="devices-heading" tabindex="-1">
+        <h2 id="devices-heading">Devices</h2>
+        @if (loadingDevices) {
+          <p class="workspace-loading" role="status">Loading your devices...</p>
+        }
+        @if (devices.length > 1) {
+          <div class="device-picker" role="group" aria-label="Choose a device">
             @for (device of devices; track device.serialNumber) {
-              <li class="registeredDeviceItem">
-                <div class="registeredDeviceSummary">
-                  <span class="registeredDeviceType">{{ deviceDisplayName(device) }}</span>
-                  <span class="registeredDeviceSerial">{{ device.serialNumber }}</span>
-                </div>
-
-                @if (deviceTankNames(device).length > 0) {
-                  <div class="registeredDeviceDetail">
-                    Tanks: {{ deviceTankNames(device).join(', ') }}
-                  </div>
-                }
-              </li>
+              <button type="button" class="workspace-button" [attr.aria-pressed]="activeSerialNumber === device.serialNumber"
+                [attr.aria-label]="deviceDisplayName(device) + ' ' + device.serialNumber" (click)="selectDevice(device.serialNumber)">
+                {{ deviceDisplayName(device) }} <small>{{ device.serialNumber }}</small>
+              </button>
             }
-          </ul>
+          </div>
         }
-
-        @if (!devices || devices.length === 0) {
-          <p>No registered devices found.</p>
+        @for (device of devices; track device.serialNumber) {
+          <div class="device-view" [hidden]="device.serialNumber !== activeSerialNumber">
+            @switch (device.deviceClass) {
+              @case ('ZAPPI') {
+                <app-zappi-panel [serialNumber]="device.serialNumber" [bearerToken]="bearerToken" [active]="device.serialNumber === activeSerialNumber"></app-zappi-panel>
+              }
+              @case ('LIBBI') {
+                <app-libbi-panel [serialNumber]="device.serialNumber" [bearerToken]="bearerToken"></app-libbi-panel>
+              }
+              @case ('EDDI') {
+                <app-eddi-panel [serialNumber]="device.serialNumber" [bearerToken]="bearerToken"></app-eddi-panel>
+              }
+            }
+          </div>
+        } @empty {
+          @if (!loadingDevices) {
+            <p class="workspace-loading">No registered devices found.</p>
+          }
         }
+      </section>
 
-        <div class="deviceActions">
-          <button (click)="refreshDeploymentDetails()" class="confirmButton">Refresh</button>
-          <button (click)="deleteZappi()" id="forgetMyDetailsButton" class="destructiveButton">
-            Unregister
-          </button>
-        </div>
+      @if (hasZappiDevice()) {
+        <app-energy-usage-panel class="history-section" [bearerToken]="bearerToken" [tariffRevision]="tariffRevision"></app-energy-usage-panel>
       }
     </div>
 
-    <br>
-    @if (registeredThisSession === false) {
-      <div>
-        <app-help-panel></app-help-panel>
+    <section id="dashboard-plans" class="dashboard-group" aria-labelledby="plans-heading" tabindex="-1">
+      <h2 id="plans-heading">Plans</h2>
+      <div class="dashboard-columns">
+        <app-schedules-panel [bearerToken]="bearerToken" [hubDetails]="devices"></app-schedules-panel>
+        <app-automations-panel [bearerToken]="bearerToken" [hubDetails]="devices"></app-automations-panel>
       </div>
-    }
+    </section>
 
-    <br>
-    <div class="bmc">
+    <section id="dashboard-settings" class="dashboard-group" aria-labelledby="settings-heading" tabindex="-1">
+      <h2 id="settings-heading">Settings</h2>
+      <div class="dashboard-columns settings-columns">
+        <app-tariff-panel [bearerToken]="bearerToken" (tariffChangeEvent)="tariffChangeEvent()"></app-tariff-panel>
+
+        <div class="dashboard-group">
+          <section class="registered-devices" data-testid="registered-devices-panel" aria-labelledby="registered-devices-heading">
+            <h3 id="registered-devices-heading">myenergi hub</h3>
+            @if (hubError) { <p role="alert">{{ hubError }}</p> }
+            @if (hubNotice) { <p role="status">{{ hubNotice }}</p> }
+            @if (loadingDevices) { <p role="status">Refreshing your devices…</p> }
+            @if (devices.length > 0) {
+              <ul class="registeredDeviceList">
+                @for (device of devices; track device.serialNumber) {
+                  <li class="registeredDeviceItem">
+                    <div class="registeredDeviceSummary">
+                      <strong class="registeredDeviceType">{{ deviceDisplayName(device) }}</strong>
+                      <span class="registeredDeviceSerial">{{ device.serialNumber }}</span>
+                    </div>
+                    @if (deviceTankNames(device).length > 0) {
+                      <div class="registeredDeviceDetail">Tanks: {{ deviceTankNames(device).join(', ') }}</div>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p>No registered devices found.</p>
+            }
+            <button type="button" class="workspace-button" [disabled]="loadingDevices || disconnecting" (click)="refreshDeploymentDetails()">Refresh device list</button>
+            <details #disconnectPrompt class="disconnect-hub">
+              <summary #disconnectSummary>Disconnect hub</summary>
+              <p>This removes your hub registration and access to its devices. Disconnecting also starts cleanup of your schedules and tariffs. You’ll need your hub details to reconnect.</p>
+              <div class="device-actions">
+                <button type="button" class="workspace-button" [disabled]="disconnecting" (click)="disconnectPrompt.open = false; disconnectSummary.focus()">Cancel</button>
+                <button type="button" id="forgetMyDetailsButton" class="workspace-button workspace-button--danger" [disabled]="loadingDevices || disconnecting" (click)="disconnectHub()">{{ disconnecting ? 'Disconnecting…' : 'Disconnect hub' }}</button>
+              </div>
+            </details>
+          </section>
+
+          <section class="registered-devices" aria-labelledby="account-heading">
+            <h3 id="account-heading">Sign-in</h3>
+            <p>Signed in with Amazon.</p>
+            <button class="workspace-button" type="button" (click)="logoutEvent.emit()">Sign out</button>
+          </section>
+
+          <details class="dashboard-help">
+            <summary>Help and Alexa</summary>
+            <app-help-panel></app-help-panel>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <div class="support">
       <a href="https://www.buymeacoffee.com/andrewmcglynn">
         <img src="https://myzappi-site.s3.eu-west-1.amazonaws.com/bmc-button.png" width="218" height="62" alt="Help keep the servers running">
       </a>
     </div>
   </div>
 }
-
-<div class="logoutButtonContainer">
-</div>

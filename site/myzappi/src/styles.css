@@ -1,76 +1,125 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+    --mz-canvas: #f0f5f8;
+    --mz-surface: #fff;
+    --mz-ink: #172d3c;
+    --mz-muted: #506876;
+    --mz-border: #dae5ec;
+    --mz-primary: #155ab5;
+    --mz-primary-soft: #e8f1fd;
+    --mz-positive: #10654d;
+    --mz-positive-soft: #dcf4e8;
+    --mz-danger: #a33342;
+    --mz-space-2: .625rem;
+    --mz-space-3: 1rem;
+    --mz-radius: 1rem;
+    --mz-workspace-width: min(72rem, calc(100% - clamp(1.25rem, 7vw, 4rem)));
+    --mz-anchor-offset: 5rem;
+}
+
 body {
-    background-color: #077ed5;
-    color: white;
-    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    background: var(--mz-canvas);
+    color: var(--mz-ink);
 }
 
 footer {
-    position: fixed;
-    left: 0;
-    bottom: 0;
-    width: 100%;
-    background-color: #333;
-    padding: 20px;
     text-align: center;
+    padding: 1rem;
+    background: var(--mz-surface);
+    color: var(--mz-muted);
+    border-block-start: 1px solid var(--mz-border);
 }
 
-footer a {
-    color: white;
-    text-decoration: none;
-    margin-right: 10px;
+footer a { color: var(--mz-primary); margin-inline: .5rem; }
+app-root { display: block; flex: 1; }
+
+.workspace-header :focus-visible, .workspace-main:focus-visible, main :focus-visible {
+    outline: 2px solid var(--mz-primary);
+    outline-offset: 2px;
 }
 
-.logo {
-    width: 120px;
-    height: auto;
-    margin: 0 auto;
+.workspace-main, .workspace-main [tabindex="-1"], .workspace-main :focus-visible {
+    scroll-margin-block-start: var(--mz-anchor-offset);
 }
 
-.container {
-    text-align: center;
-    margin-top: 30px;
-}
-
-.scheduleButton {
-    background-color: #b8b8b8;
-    color: #fff;
-    padding: 10px 20px;
-    font-size: 16px;
-    border: none;
-    border-radius: 4px;
+.workspace-button {
+    min-block-size: 2.75rem;
+    padding-inline: var(--mz-space-2);
+    border: 1px solid var(--mz-border);
+    border-radius: .5rem;
+    background: var(--mz-canvas);
+    color: var(--mz-primary);
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 600;
     cursor: pointer;
 }
 
-.confirmButton {
-    background-color: #4CAF50;
-    color: #fff;
-    padding: 10px 20px;
-    font-size: 16px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
+.workspace-button:hover { border-color: currentColor; }
+.workspace-button--danger { background: var(--mz-surface); color: var(--mz-danger); }
+.workspace-button:disabled { opacity: .65; cursor: default; }
+a.workspace-button { display: inline-flex; align-items: center; text-decoration: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .workspace-button { transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out; }
 }
 
-.confirmButton:disabled {
-    background-color: #ccc;
-    cursor: not-allowed;
+.workspace-brand-mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 2.25rem;
+    block-size: 2rem;
+    border-radius: .55rem;
+    background: var(--mz-primary);
 }
 
-.destructiveButton {
-    background-color: #ff6f6f;
-    color: #fff;
-    padding: 10px 20px;
-    font-size: 16px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
+.workspace-brand-mark img { inline-size: 1.55rem; block-size: auto; }
+
+@media (max-width: 46rem) {
+    :root { --mz-anchor-offset: 8rem; }
 }
 
-.destructiveButton:disabled {
-    background-color: #ccc;
-    cursor: not-allowed;
+@media (max-width: 24rem) {
+    :root { --mz-anchor-offset: 1rem; }
 }
+
+.device-card {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: clamp(.875rem, 2vw, 1.25rem);
+    border: 1px solid var(--mz-border);
+    border-radius: var(--mz-radius);
+    background: var(--mz-surface);
+    color: var(--mz-ink);
+}
+
+.device-card-header, .reading-heading, .reading-notice, .device-schedule {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.device-card-header h3 { margin: 0; font-size: 1.35rem; letter-spacing: -.04em; }
+.device-card h4 { margin-block: 1rem .25rem; }
+.device-card p { margin-block: .5rem; }
+.reading-time { color: var(--mz-muted); font-size: .8125rem; }
+.reading-heading { margin-block-end: var(--mz-space-3); }
+.reading-heading h2 { margin: 0; }
+.reading-notice { margin-block-start: .5rem; color: var(--mz-muted); font-size: .875rem; }
+.device-state { border-radius: 2rem; padding: .25rem .5rem; background: var(--mz-canvas); color: var(--mz-ink); font-size: .75rem; font-weight: 650; }
+.device-state-active { background: var(--mz-positive-soft); color: var(--mz-positive); }
+.device-readings { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .5rem 1rem; margin-block-start: .75rem; }
+.device-readings div { display: grid; gap: .2rem; }
+.device-readings span { font-size: .8125rem; color: var(--mz-muted); }
+.device-readings strong { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.device-readings small { font-size: .55em; color: var(--mz-muted); }
+.device-schedule, .device-help { margin-block-start: .75rem; padding-block-start: .5rem; border-block-start: 1px solid var(--mz-border); }
+.device-help summary { padding-block: .5rem; color: var(--mz-primary); font-weight: 600; cursor: pointer; }
+.device-help ul { margin-block: .25rem; padding-inline-start: 1.25rem; }
 
 select {
     padding: 10px;
@@ -106,369 +155,14 @@ input {
     border-color: #333;
 }
 
-.tile {
-    background-color: #246ab1;
-    padding: 10px;
-    margin: 0 auto;
-    min-width: 600px;
-    max-width: 600px;
-    margin-bottom: 5px;
-}
-
-.iconButtonImage {
-    width: 25px;
-    height: 25px;
-}
-
-.headerIconImage {
-    width: 25px;
-    height: 25px;
-}
-
-.energyUsageDiagramIcon {
-    width: 40px;
-    height: 40px;
-}
-
-.deviceTile {
-    background-color: #3672af;
-    padding: 10px;
-    margin: 0 auto;
-    min-width: 575px;
-    max-width: 575px;
-    margin-bottom: 5px;
-}
-
-@media (max-width: 768px) {
-    .tile {
-        background-color: #246ab1;
-        padding: 10px;
-        margin: 0 auto;
-        min-width: auto;
-        max-width: auto;
-    }
-}
-
-.carousel-container {
-    margin: auto;
-    background-color: #f7f7f7; /* Light grey background */
-    border: 1px solid #e0e0e0; /* Subtle border */
-}
-
-.panel-content {
-    padding: 20px;
-    margin-bottom: 10px;
-    background-color: #f7f7f7;
-    color: #333;
-}
-
-.devicesTable {
-    min-width: 590px;
-    max-width: 590px;
-}
-
 html, body { height: 100%; }
 body { 
     margin: 0; 
-    font-family: Roboto, "Helvetica Neue", sans-serif;
+    font-family: system-ui, sans-serif;
 }
 
 main {
     padding-bottom: 10px;
-}
-
-/* New styles for Zappi Panel */
-.zappi-panel {
-    background-color: #f7f7f7; /* Light grey background */
-    color: #333;
-    padding: 20px;
-    margin: 20px auto; /* Centers the panel */
-    width: 100%; /* Changed to be responsive */
-    max-width: 400px; /* Maximum width */
-    border-radius: 8px; /* Optional: for rounded corners */
-    font-family: Roboto, "Helvetica Neue", sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center; /* Center header and body horizontally */
-    border: 1px solid #e0e0e0; /* Subtle border */
-    position: relative; /* Add this for positioning the connection icon */
-    box-sizing: border-box; /* Include padding in width calculation */
-}
-
-.zappi-icon-container { /* This targets the div holding the connection icon */
-    position: absolute;
-    top: 10px; /* Adjust as needed */
-    right: 10px; /* Adjust as needed */
-    
-}
-
-.zappi-icon-container img { /* Style for the connection icon itself */
-    width: 32px; /* Increased width */
-    height: auto; /* Maintain aspect ratio */
-}
-
-.zappi-panel-body {
-    display: flex;
-    flex-direction: column;
-    align-items: center; /* Center items like the car icon and text */
-    width: 100%;
-}
-
-.main-car-icon {
-    width: 80px; /* Adjust size as needed, make it larger */
-    height: auto;
-    margin-bottom: 15px; /* Space below the car icon */
-}
-
-.zappi-device-info {
-    display: flex; /* Arrange name and SN on the same line */
-    justify-content: center; /* Center them together */
-    align-items: baseline; /* Align text nicely */
-    width: 100%;
-    margin-bottom: 5px; /* Space below this line */
-}
-
-.zappi-name,
-.zappi-serial-number {
-    font-size: 0.9em; /* Smaller font size */
-    margin: 0 5px; /* Add a little space between name and SN */
-}
-
-.zappi-power {
-    font-size: 60px;
-    font-weight: bold;
-    margin-top: 0px;
-    margin-bottom: 2px; /* Further reduced */
-}
-
-.zappi-mode {
-    font-size: 22px;
-    margin-bottom: 15px;
-}
-
-.zappi-charge-added {
-    font-size: 20px;
-    margin-top: 2px; /* Added to control space above */
-}
-
-.content.with-header {
-  padding-top: 60px; /* Adjusted to match the floating header height */
-}
-
-/* Hide default logo and welcome message from index.html if needed when header is shown */
-/* This might be better handled by removing them from index.html if they are fully replaced */
-body.user-logged-in .logo-container, 
-body.user-logged-in .welcome-message {
-  display: none; 
-}
-
-/* Responsive styles for Zappi panel on mobile devices */
-@media screen and (max-width: 480px) {
-  .zappi-panel {
-    padding: 15px;
-    margin: 15px auto;
-  }
-  
-  .main-car-icon {
-    width: 60px;
-  }
-  
-  .zappi-power {
-    font-size: 1.3em; /* Smaller font size on mobile */
-  }
-  
-  .zappi-charge-added {
-    font-size: 0.9em;
-  }
-  
-  .chargeMode {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  
-  .toggleButton {
-    margin-bottom: 5px;
-    font-size: 14px;
-    padding: 4px;
-    width: 60px;
-  }
-  
-  /* Mobile optimization for buttons */
-  .confirmButton,
-  .destructiveButton {
-    padding: 8px 16px;
-    font-size: 14px;
-    min-height: 36px; /* Ensure adequate touch target size */
-    min-width: 80px; /* Minimum width for better touch targets */
-  }
-}
-
-@media screen and (max-width: 360px) {
-  .zappi-panel {
-    padding: 10px;
-  }
-  
-  .main-car-icon {
-    width: 50px;
-  }
-  
-  .toggleButton {
-    font-size: 12px;
-    width: 50px;
-    margin-right: 3px;
-  }
-}
-
-/* Global Material Dialog styles for mobile optimization */
-.mat-dialog-container {
-  padding: 0 !important;
-  overflow: hidden !important;
-  border-radius: 8px !important;
-}
-
-/* Automations dialog fallback styles.
-   The app body uses white text globally, so these rules are scoped to the
-   Material panel class to keep modal labels readable even when component
-   styles are not applied by the overlay. */
-.automation-dialog-panel .mat-dialog-container,
-.automation-dialog-panel .mat-mdc-dialog-container,
-.automation-dialog-panel .mat-mdc-dialog-surface {
-  padding: 0 !important;
-  overflow: hidden !important;
-  border-radius: 4px !important;
-  color: #333333 !important;
-}
-
-.automation-dialog-panel .dialog-container {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 300px;
-  max-width: 520px;
-  box-sizing: border-box;
-  background-color: #ffffff;
-  color: #333333;
-}
-
-.automation-dialog-panel .dialog-header {
-  display: flex;
-  align-items: center;
-  background-color: #3f7ab5;
-  color: #ffffff;
-  padding: 10px 24px;
-  border-top-left-radius: 4px;
-  border-top-right-radius: 4px;
-}
-
-.automation-dialog-panel .dialog-header h2 {
-  margin: 0;
-  color: #ffffff;
-}
-
-.automation-dialog-panel .dialog-subheader {
-  background-color: #f0f8ff;
-  padding: 8px 24px;
-  border-bottom: 1px solid #e0e0e0;
-}
-
-.automation-dialog-panel .device-context {
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  color: #555555;
-  font-weight: 500;
-}
-
-.automation-dialog-panel .context-separator {
-  margin: 0 8px;
-  color: #999999;
-}
-
-.automation-dialog-panel .dialog-content {
-  padding: 20px 24px;
-  color: #333333;
-  overflow-y: auto;
-  max-height: 65vh;
-}
-
-.automation-dialog-panel .dialog-content h3 {
-  margin-top: 16px;
-  margin-bottom: 8px;
-  font-weight: 500;
-  color: #333333;
-}
-
-.automation-dialog-panel .dialog-content h3:first-child {
-  margin-top: 0;
-}
-
-.automation-dialog-panel .dialog-content label {
-  display: block;
-  margin-top: 10px;
-  margin-bottom: 5px;
-  font-weight: 500;
-  color: #333333 !important;
-}
-
-.automation-dialog-panel .dialog-content input,
-.automation-dialog-panel .dialog-content select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 38px;
-  padding: 8px;
-  border: 1px solid #cccccc;
-  border-radius: 4px;
-  background-color: #ffffff;
-  color: #333333;
-  font-size: 16px;
-}
-
-.automation-dialog-panel .readonly-target {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 38px;
-  padding: 8px;
-  border: 1px solid #dddddd;
-  border-radius: 4px;
-  background-color: #f7f7f7;
-  color: #333333;
-  display: flex;
-  align-items: center;
-}
-
-.automation-dialog-panel .validation-message {
-  margin-top: 4px;
-  color: #b00020;
-  font-size: 13px;
-  line-height: 1.3;
-}
-
-.automation-dialog-panel .dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding: 8px 24px 16px;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* Material Dialog mobile optimizations */
-.mat-dialog-container {
-  padding: 0 !important;
-  max-height: 85vh !important;
-  overflow-y: auto !important;
-}
-
-/* Better mobile scrolling in dialogs */
-@media (max-width: 480px) {
-  .cdk-overlay-pane {
-    max-height: 85vh !important;
-  }
-
-  /* Improved touch scrolling */
-  .mat-dialog-container {
-    -webkit-overflow-scrolling: touch !important;
-  }
 }
 
 /* Mobile dialog optimizations */

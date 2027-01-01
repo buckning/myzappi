@@ -1,161 +1,195 @@
-import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MYZAPPI_API, myzappiOptions } from '../myzappi-api';
 
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+interface TariffWindow {
+  name: string;
+  start: string;
+  end: string;
+  importCostPerKwh: number | null;
+  exportCostPerKwh: number | null;
+}
 
 interface TariffData {
   currency: string;
-  tariffs: {
-    start: string;
-    end: string;
-    name: string;
-    importCostPerKwh: number;
-    exportCostPerKwh: number;
-  }[];
+  tariffs: TariffWindow[];
 }
 
+type Coverage = 'complete' | 'gap' | 'overlap' | 'invalid';
+
+const TARIFF_URL = `${MYZAPPI_API}/tariff`;
+const HALF_HOURS_PER_DAY = 48;
 
 @Component({
-    selector: 'app-tariff-panel',
-    templateUrl: './tariff-panel.component.html',
-    styleUrls: ['./tariff-panel.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+  selector: 'app-tariff-panel',
+  templateUrl: './tariff-panel.component.html',
+  styleUrls: ['./tariff-panel.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
-export class TariffPanelComponent {
-  @Input() public bearerToken: any;
-  @Output() public tariffChangeEvent = new EventEmitter();
-  tariffCounter: number = 0;
-  tariffCurrency = "EUR";
-  tariffRows: any[] = [];
-  editable = true;
-  submitButtonDisabled:boolean = false;
-  messageText = '';
-  successMessageText = '';
-  loaded:boolean = false;
-  tariffsSaved:boolean = false;
-  modifyingTariffs = false;
-  
-  constructor(private http: HttpClient) {}
+export class TariffPanelComponent implements OnInit {
+  @Input() bearerToken = '';
+  @Output() readonly tariffChangeEvent = new EventEmitter<void>();
+
+  readonly maxRateWindows = HALF_HOURS_PER_DAY;
+  readonly coverageMessages: Record<Coverage, string> = {
+    complete: 'All day covered',
+    gap: 'Cover all 24 hours with rate windows.',
+    overlap: 'Rate windows overlap. Give each half hour one rate.',
+    invalid: 'Use half-hour boundaries. Equal start and end times are allowed only for an all-day rate at midnight.'
+  };
+
+  saved: TariffData | null = null;
+  draft: TariffData | null = null;
+  loading = false;
+  saving = false;
+  loadError = '';
+  saveError = '';
+  savedMessage = '';
+
+  constructor(private readonly http: HttpClient, private readonly destroyRef: DestroyRef) {}
 
   ngOnInit(): void {
     this.readTariffs();
-    this.updateAddTariffButton();
   }
 
-  readTariffs() {
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.get<TariffData>('https://api.myzappiunofficial.com/tariff', options)
-      .subscribe(data => {
-        console.log("Got tariff details: " + data);
-        this.tariffRows = data.tariffs;
-        this.tariffCurrency = data.currency;
-        this.loaded = true;
-        // set tariffsSaved to true if there is at least one tariff
-        
-        if (data.tariffs.length > 0) {
-          this.tariffsSaved = true;
-          this.tariffChangeEvent.emit('');
-        }
-      },
-      error => {
-        console.log("failed to get tariff details " + error.status);
-          // if 404 none are set so it should be editable
-
-          // if not 404, there is something wrong and it should not be editable
-        this.editable = true;
-        this.loaded = true;
-        this.modifyingTariffs = true;
-      });
-  }
-
-  addTariffRow(): void {
-    this.tariffRows.push({
-      start: "",
-      end: "",
-      name: '',
-      importCostPerKwh: undefined,
-      exportCostPerKwh: undefined
-    });
-  }
-
-  deleteTariffRow(index: number): void {
-    this.tariffRows.splice(index, 1);
-  }
-
-  updateAddTariffButton(): void {
-    console.log("Update tariff button");
-  }
-
-  onSubmit(): void {
-    console.log("On submit");
-    this.messageText = "";
-    this.successMessageText = "";
-
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-
-    var requestBody = {
-      currency: this.tariffCurrency,
-      tariffs: this.tariffRows
-    };
-    this.submitButtonDisabled = true;
-    this.http.post('https://api.myzappiunofficial.com/tariff', requestBody, options)
-      .subscribe(data => {
-        // TODO set logged-in-content registered = true
-        console.log("Success saving tariffs");
-        this.submitButtonDisabled = false;
-        this.successMessageText = "Tariffs saved!";
-        this.modifyingTariffs = false;
-
-        this.tariffChangeEvent.emit('');
-      },
-      error => {
-        console.log("error saving tariffs " + JSON.stringify(requestBody));
-        this.submitButtonDisabled = false;
-        this.modifyingTariffs = false;
-        if (error.status === 400) {
-          this.messageText = "Tariff Saving Error: Please ensure you've configured tariffs to cover the entire day. Each tariff must be set on at least a minimum 30-minute basis.";
-        } else if (error.status === 401) {
-          this.messageText = "Tariff Saving Error: Your session has expired, please refresh this page and try again.";
-        } else {
-          this.messageText = "Tariff Saving Error: An unexpected error occurred, please try again later.";
+  readTariffs(): void {
+    if (this.loading) {
+      return;
+    }
+    this.loading = true;
+    this.loadError = '';
+    this.http.get<TariffData>(TARIFF_URL, myzappiOptions(this.bearerToken))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: settings => {
+          this.saved = settings.tariffs.length ? settings : null;
+          this.loading = false;
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loading = false;
+          if (error.status === 404) {
+            this.saved = null;
+          } else {
+            this.loadError = 'Could not load your tariffs. Try again.';
+          }
         }
       });
   }
 
-  isValidTime(time: string): boolean {
-    const timePattern = /^(00|01|02|03|04|05|06|07|08|09|1[0-9]|2[0-4]):([03]0)$/;
-    return timePattern.test(time);
+  beginEdit(): void {
+    this.savedMessage = '';
+    this.draft = this.saved ? this.copySettings(this.saved)
+      : { currency: 'EUR', tariffs: [{ ...this.emptyWindow(), start: '00:00', end: '00:00' }] };
   }
 
-  isValidTariff(tariff: number): boolean {
-    return tariff >= 0;
+  cancelEdit(): void {
+    if (this.saving) {
+      return;
+    }
+    this.draft = null;
+    this.saveError = '';
   }
 
-  isFormValid(): boolean {
-    for (const row of this.tariffRows) {
-      if (!this.isValidTime(row.start) || !this.isValidTime(row.end) ||
-          !this.isValidTariff(row.importCostPerKwh) || !this.isValidTariff(row.exportCostPerKwh)) {
-        return false;
+  addWindow(): void {
+    if (this.draft && !this.saving && this.draft.tariffs.length < this.maxRateWindows) {
+      this.draft.tariffs.push(this.emptyWindow());
+    }
+  }
+
+  removeWindow(index: number): void {
+    if (!this.saving) {
+      this.draft?.tariffs.splice(index, 1);
+    }
+  }
+
+  canSave(coverage: Coverage): boolean {
+    const settings = this.draft;
+    return !!settings && !this.saving && coverage === 'complete' &&
+      (settings.currency === 'EUR' || settings.currency === 'GBP') &&
+      settings.tariffs.length <= this.maxRateWindows && settings.tariffs.every(rate =>
+        rate.name.length <= 128 && this.isRate(rate.importCostPerKwh) && this.isRate(rate.exportCostPerKwh));
+  }
+
+  saveTariffs(): void {
+    const draft = this.draft;
+    if (!draft || !this.canSave(this.checkCoverage(draft.tariffs))) {
+      return;
+    }
+
+    const settings = this.copySettings(draft);
+    this.saving = true;
+    this.saveError = '';
+    this.http.post(TARIFF_URL, settings, myzappiOptions(this.bearerToken))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saved = settings;
+          this.draft = null;
+          this.saving = false;
+          this.savedMessage = 'Tariffs saved.';
+          this.tariffChangeEvent.emit();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.saving = false;
+          this.saveError = error.status === 401 ? 'Your session expired. Sign in again to save your tariffs.'
+            : 'Could not save your tariffs. Your edits are still here. Try again.';
+        }
+      });
+  }
+
+  checkCoverage(rates: TariffWindow[]): Coverage {
+    const covered = Array<boolean>(HALF_HOURS_PER_DAY).fill(false);
+    for (const rate of rates) {
+      const start = this.halfHourAt(rate.start);
+      const end = this.halfHourAt(rate.end);
+      if (start === null || end === null || (start === end && start !== 0)) {
+        return 'invalid';
+      }
+
+      // Midnight to midnight is an all-day rate. An earlier end belongs to the next day.
+      const length = (end <= start ? end + HALF_HOURS_PER_DAY : end) - start;
+      for (let offset = 0; offset < length; offset++) {
+        const slot = (start + offset) % HALF_HOURS_PER_DAY;
+        if (covered[slot]) {
+          return 'overlap';
+        }
+        covered[slot] = true;
       }
     }
-    return true;
-  }
-  
-  modifyTariffs() {
-    this.modifyingTariffs = true;
+    return covered.every(Boolean) ? 'complete' : 'gap';
   }
 
-  getTariffName(row: any): string {
-    return row.name;
+  isAllDay(rate: TariffWindow): boolean {
+    return this.normaliseMidnight(rate.start) === '00:00' && this.normaliseMidnight(rate.end) === '00:00';
   }
-  toggleEdit(): void {
-    console.log("Toggle edit");
-    this.editable = true;
+
+  private copySettings(settings: TariffData): TariffData {
+    return {
+      currency: settings.currency,
+      tariffs: settings.tariffs.map(rate => ({
+        ...rate,
+        start: this.normaliseMidnight(rate.start),
+        end: this.normaliseMidnight(rate.end)
+      }))
+    };
+  }
+
+  private emptyWindow(): TariffWindow {
+    return { name: '', start: '', end: '', importCostPerKwh: null, exportCostPerKwh: null };
+  }
+
+  private isRate(value: number | null): boolean {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  }
+
+  private normaliseMidnight(time: string): string {
+    return time === '24:00' ? '00:00' : time;
+  }
+
+  private halfHourAt(time: string): number | null {
+    const match = /^([01]\d|2[0-3]):(00|30)$/.exec(this.normaliseMidnight(time));
+    return match ? Number(match[1]) * 2 + Number(match[2]) / 30 : null;
   }
 }

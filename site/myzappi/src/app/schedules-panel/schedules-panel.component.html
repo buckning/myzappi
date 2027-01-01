@@ -1,133 +1,82 @@
-<div class="tile">
-  <h1><img src="assets/images/calendar.png" alt="Schedules" width="25px" height="25px"> Schedules</h1>
-
-  @if (!loaded) {
+<div class="plans-panel">
+  <header class="plans-heading">
     <div>
-      <p>
-        Loading your schedules...
-      </p>
+      <h3>Schedules</h3>
+      <p>Run an action at a set time.</p>
     </div>
+    @if (!creating) {
+      <button type="button" class="workspace-button" #newSchedule (click)="beginCreating()"
+        [attr.aria-disabled]="!canCreate">
+        New schedule
+      </button>
+    }
+  </header>
+
+  <div class="notice" role="status">{{ statusMessage }}</div>
+  @if (creating) {
+    <app-create-onetime-schedule-panel [bearerToken]="bearerToken" [hubDetails]="hubDetails"
+      (viewListSchedulesScreen)="finishCreating($event)"></app-create-onetime-schedule-panel>
+  } @else {
+    @if (errorMessage) {
+      <p class="error" role="alert">{{ errorMessage }}</p>
+    }
+    @if (loadFailed) {
+      <button type="button" class="workspace-button" (click)="readSchedules()">Retry</button>
+    }
+    @if (loading && !schedules.length) {
+      <p role="status">Loading your schedules…</p>
+    } @else if (!loadFailed && !schedules.length) {
+      <p>You have no schedules. Create a new schedule to get started.</p>
+    } @else if (schedules.length) {
+      @if (deviceClasses.length > 1) {
+        <label class="device-filter" for="schedule-device-filter">Device
+          <select id="schedule-device-filter" [(ngModel)]="deviceFilter">
+            <option value="">All devices</option>
+            @for (deviceClass of deviceClasses; track deviceClass) {
+              <option [value]="deviceClass">{{ classLabel(deviceClass) }}</option>
+            }
+          </select>
+        </label>
+      }
+      @if (!filteredSchedules.length) {
+        <p>No schedules for this device type.</p>
+      } @else {
+        <ul class="schedule-list" aria-label="Scheduled actions" [attr.aria-busy]="loading || pending">
+          @for (schedule of filteredSchedules; track schedule.id ?? schedule) {
+            <li class="schedule-row">
+              <div class="schedule-time">
+                @if (schedule.recurrence; as recurrence) {
+                  <time>{{ recurrence.timeOfDay }}</time>
+                  <span>{{ repeatLabel(schedule) }}</span>
+                } @else if (schedule.startDateTime; as dateTime) {
+                  <time [attr.datetime]="dateTime">{{ dateTime.slice(11) }}</time>
+                  <span>{{ dateTime.slice(0, 10) }} · One-off</span>
+                }
+                <span>{{ schedule.zoneId }}</span>
+              </div>
+              <div class="schedule-action">
+                <strong>{{ deviceLabel(schedule) }}</strong>
+                <span>{{ actionLabel(schedule) }}</span>
+                @if (actionValue(schedule); as value) { <span>{{ value }}</span> }
+                @if (schedule.action.type === 'setBoostFor') {
+                  <span class="error">This boost may continue past its duration. Replace it with a smart boost.</span>
+                }
+              </div>
+              <div class="row-actions">
+                <label class="schedule-status" [class.active]="schedule.active">
+                  <input type="checkbox" [checked]="schedule.active !== false" [attr.aria-disabled]="loading || pending || !schedule.id"
+                    [attr.aria-label]="'Enable ' + actionLabel(schedule) + ' for ' + deviceLabel(schedule)"
+                    (click)="$event.preventDefault(); toggleScheduleActive(schedule, schedule.active === false)">
+                  {{ schedule.active ? 'Active' : 'Paused' }}
+                </label>
+                <button type="button" class="workspace-button workspace-button--danger" [disabled]="loading || pending || !schedule.id"
+                  [attr.aria-label]="'Delete schedule for ' + deviceLabel(schedule) + ', ' + actionLabel(schedule)"
+                  (click)="deleteSchedule(schedule)">Delete</button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
   }
-
-  @if (loaded && listSchedulesVisible) {
-    <div>
-      @if (scheduleRows.length === 0) {
-        <p>
-          You have no schedules. Create a new schedule below.
-        </p>
-      }
-      @if (scheduleRows.length > 0) {
-        <div>
-          @if (hasMultipleDeviceClasses()) {
-            <div>
-              Filter by
-              <mat-button-toggle-group name="deviceFilter" [(ngModel)]="deviceFilter" (change)="onValChange($event.value)">
-                @if (hasDevice('ZAPPI')) {
-                  <mat-button-toggle value="ZAPPI"><img class="filterIconButtonImage" src="assets/images/carBlack.png" alt="Zappi">Zappi</mat-button-toggle>
-                }
-                @if (hasDevice('EDDI')) {
-                  <mat-button-toggle value="EDDI"><img class="filterIconButtonImage" src="assets/images/heaterBlack.png" alt="Eddi"> Eddi</mat-button-toggle>
-                }
-                @if (hasDevice('LIBBI')) {
-                  <mat-button-toggle value="LIBBI"><img class="filterIconButtonImage" src="assets/images/batteryFullBlack.png" alt="Libbi"> Libbi</mat-button-toggle>
-                }
-              </mat-button-toggle-group>
-            </div>
-          }
-          @if (filteredScheduleRows.length === 0) {
-            <p>
-              No schedules found.
-            </p>
-          }
-        </div>
-      }
-      @if (filteredScheduleRows.length > 0) {
-        <div id="scheduleTable" class="scheduleTable">
-          @for (row of filteredScheduleRows; track row; let i = $index) {
-            <div>
-              <div class="scheduleRow" [ngClass]="{'disabled-schedule': !row.active}">
-                <table>
-                  <tr>
-                    <td>
-                      <div>
-                        @if (getDeviceClass(row) === 'ZAPPI') {
-                          <div>
-                            <img class="headerIconImage" src="assets/images/car.png" alt="Zappi"> <b>Zappi</b> {{row.action.target}}
-                          </div>
-                        }
-                        @if (getDeviceClass(row) === 'EDDI') {
-                          <div>
-                            <img class="headerIconImage" src="assets/images/heater.png" alt="Eddi"> <b>Eddi</b> {{row.action.target}}
-                          </div>
-                        }
-                        @if (getDeviceClass(row) === 'LIBBI') {
-                          <div>
-                            <img class="headerIconImage" src="assets/images/batteryFull.png" alt="Libbi"> <b>Libbi</b> {{row.action.target}}
-                          </div>
-                        }
-                      </div>
-                      <div>
-                        {{convertScheduleType(row)}}
-                        <br>
-                          {{getValue(row)}}
-                        </div>
-                        <div class="schedule-actions">
-                          <div class="toggle-container">
-                            <mat-slide-toggle
-                              [checked]="row.active"
-                              (change)="toggleScheduleActive(row)"
-                              color="primary"
-                              aria-label="Toggle schedule active state">
-                            </mat-slide-toggle>
-                            <span class="schedule-status">{{row.active ? 'Active' : 'Disabled'}}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td class="secondCell">
-                        @if (isRecurringSchedule(row)) {
-                          <div>
-                            <img class="headerIconImage" src="assets/images/clock.png" alt="Time"> <b>Start Time</b> {{row.recurrence?.timeOfDay}}
-                            <br>
-                              <img class="headerIconImage" src="assets/images/recurringSchedule.png" alt="Recurring schedule">
-                              <b>Repeat</b> {{calculateDisplayString(row)}}
-                              <br>
-                              </div>
-                            }
-                            @if (!isRecurringSchedule(row)) {
-                              <div>
-                                @if (!isRecurringSchedule(row)) {
-                                  <img class="headerIconImage" src="assets/images/clock.png" alt="Time">
-                                  } Start Time: {{getStartTime(row)}}
-                                  <br>
-                                    @if (!isRecurringSchedule(row)) {
-                                      <img class="headerIconImage" src="assets/images/schedule.png" alt="Date">
-                                      } Start Date: {{getStartDate(row)}}
-                                      <br>
-                                      </div>
-                                    }
-                                    <button type="button" class="destructiveButton delete-aligned" (click)="deleteSchedule(row)"><img class="iconButtonImage" src="assets/images/delete.png" alt="Delete Schedule"></button>
-                                  </td>
-                                </tr>
-                              </table>
-                              <mat-divider></mat-divider>
-                            </div>
-                          </div>
-                        }
-                      </div>
-                    }
-                  </div>
-                }
-                <div>
-                  @if (listSchedulesVisible) {
-                    <button type="submit" class="confirmButton"
-                      (click)="createSchedule()" [disabled]="createScheuleButtonDisabled"><img src="assets/images/add.png" alt="Schedules" width="25px" height="25px"></button>
-                    }
-                  </div>
-
-                  @if (createOneTimeScheduleVisible) {
-                    <div>
-                      <app-create-onetime-schedule-panel [bearerToken]="bearerToken" [hubDetails]="hubDetails"
-                      (viewListSchedulesScreen)="viewListSchedulesScreen()"></app-create-onetime-schedule-panel>
-                    </div>
-                  }
-                </div>
+</div>

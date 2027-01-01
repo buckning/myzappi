@@ -1,108 +1,63 @@
-.energy-usage-panel {
-  background-color: #f7f7f7;
-  padding: 20px;
-  border-radius: 8px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  max-width: 400px;
-  margin: 20px auto;
-  color: #333;
-  border: 1px solid #e0e0e0;
+:host { display: block; min-inline-size: 0; }
+
+.daily-energy {
+  container-type: inline-size;
+  background: var(--mz-canvas);
+  color: var(--mz-ink);
+  border: 1px solid var(--mz-border);
+  border-radius: var(--mz-radius);
+  padding: clamp(.75rem, 2.8vw, 1.25rem);
 }
 
-.energy-usage-panel h2 {
-  font-size: 24px;
-  font-weight: 600;
-  margin: 0 0 5px;
-  color: #222;
-}
-
-.subtitle {
-  font-size: 16px;
-  color: #555;
-  margin: 0 0 20px;
-  border-bottom: 1px solid #e0e0e0;
-  padding-bottom: 10px;
-}
-
-.energy-usage-controls {
-  display: flex;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-
-.date-navigation {
-  align-items: flex-end;
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
-
-.date-navigation label {
-  flex: 1;
-}
-
-.date-navigation label {
-  color: #444;
-  display: flex;
-  flex-direction: column;
-  font-size: 13px;
-  gap: 4px;
-}
-
+h2, h3, p, figure { margin: 0; }
+h2 { font-size: clamp(1.3rem, 3vw, 1.75rem); letter-spacing: -.03em; }
+h3 { font-size: 1rem; }
+.muted, .chart-message { color: var(--mz-muted); font-size: .875rem; }
+.time-zone { overflow-wrap: anywhere; }
+.day-header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--mz-space-2); margin-block-end: var(--mz-space-3); }
+.date-navigation { display: flex; align-items: flex-end; gap: .375rem; min-inline-size: 0; max-inline-size: 100%; }
+.date-navigation label { display: grid; gap: .125rem; min-inline-size: 0; color: var(--mz-muted); font-size: .875rem; }
 .date-navigation input {
-  background: #fff;
-  border: 1px solid #cfcfcf;
-  border-radius: 4px;
-  color: #333;
-  font: inherit;
-  padding: 7px 8px;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  margin: 0;
+  padding: 0 .5rem;
+  border: 1px solid var(--mz-border);
+  border-radius: .5rem;
+  background: var(--mz-surface);
+  color: var(--mz-ink);
+  font-size: 1rem;
+}
+.date-navigation button { flex: none; min-inline-size: 2.75rem; padding-inline: .5rem; font-size: 1.5rem; }
+.date-navigation button:disabled { opacity: .48; }
+.daily-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: 'history cost'; align-items: start; gap: var(--mz-space-2); }
+.daily-grid > app-energy-cost-panel { grid-area: cost; }
+.daily-history { grid-area: history; min-inline-size: 0; padding: var(--mz-space-3); border: 1px solid var(--mz-border); border-radius: .75rem; background: var(--mz-surface); }
+.scale-note { margin-block: .25rem .5rem; }
+.chart-frame, .power-plot, .time-axis { position: relative; }
+.chart-view { opacity: 0; }
+.chart-view.is-rendered { opacity: 1; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: .375rem; padding: 0; margin: .625rem 0 .375rem; list-style: none; }
+.series-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; text-align: start; color: var(--mz-ink); }
+.series-toggle[aria-pressed="false"] { background: var(--mz-surface); color: var(--mz-muted); }
+.series-toggle[aria-pressed="false"] .series-key { opacity: .35; }
+.series-key { flex: none; inline-size: .875rem; block-size: .2rem; border-radius: 1rem; }
+.series-total, .time-axis { color: var(--mz-muted); font-variant-numeric: tabular-nums; }
+.series-total { white-space: nowrap; font-weight: 400; }
+.power-plot { block-size: clamp(13rem, 32vw, 20rem); }
+.time-axis { block-size: 1rem; font-size: .6875rem; }
+.time-axis span { position: absolute; transform: translateX(-50%); }
+.time-axis span:first-child { transform: none; }
+.time-axis span:last-child { transform: translateX(-100%); }
+.chart-message { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: .625rem; text-align: center; }
+figcaption { margin-block-start: .625rem; }
+
+@container (max-width: 40rem) {
+  .daily-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cost' 'history'; }
 }
 
-.date-navigation button {
-  background: #fff;
-  border: 1px solid #cfcfcf;
-  border-radius: 4px;
-  color: #333;
-  cursor: pointer;
-  font-size: 28px;
-  height: 38px;
-  line-height: 24px;
-  width: 38px;
-}
-
-.date-navigation button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.energy-usage-chart {
-  background-color: #000;
-  border-radius: 4px;
-  height: 330px;
-  padding: 10px;
-  position: relative;
-}
-
-.energy-usage-chart canvas {
-  display: block;
-}
-
-.energy-usage-chart.hidden {
-  display: none;
-}
-
-.energy-usage-message {
-  color: #555;
-  margin: 12px 0;
-  text-align: center;
-}
-
-.energy-usage-message.error {
-  color: #b3261e;
-}
-
-@media (max-width: 600px) {
-  .energy-usage-chart {
-    height: 260px;
-  }
+@media (prefers-reduced-motion: no-preference) {
+  .chart-view.is-rendered { transition: opacity 180ms ease-out; }
 }

@@ -1,285 +1,211 @@
-import { Component, Output, Input, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { deviceClassLabel } from '../automation-labels';
 import { Device } from '../device.interface';
 import { Schedule } from '../schedule.interface';
 
-
-interface AccountSummary {
-  hubRegistered: boolean,
-  myaccountRegistered: boolean
-}
-
-@Component({
-    selector: 'app-create-onetime-schedule-panel',
-    templateUrl: './create-onetime-schedule-panel.component.html',
-    styleUrls: ['./create-onetime-schedule-panel.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
-})
-export class CreateOnetimeSchedulePanelComponent {
-  @Input() public bearerToken: any;
-  @Input() public hubDetails: Device[] = [];
-  @Output() public viewListSchedulesScreen = new EventEmitter();
-
-  deviceTypes = new Set<string>();
-  startDateTime: string = '';
-  scheduleType: string = 'setBoostKwh';
-  scheduleActionValue: string = '';
-  scheduleActionTankValue: string = '';
-  smartBoostTime: string = '00:00';
-  selectedTank: any;
-  cancelButtonVisible = true;
-  saveButtonDisabled = false;
-  eddiTanks: any[] = [];
-  selectedScheduleOption: 'one-time' | 'recurring' = 'recurring';
-  targetDeviceClass: string = "unknown";
-  targetSerialNumber: string = "unknown";
-
-  daysOfWeek: string[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  recurringTime: string = '';
-  selectedDays: { [key: string]: boolean } = {};
-
-  zappiOptions: { value: string, label: string }[] = [
-    { value: 'setBoostKwh', label: 'Boost until kilowatt hours reached' },
-    { value: 'setSmartBoost', label: 'Set smart boost'},
+const ACTIONS = {
+  ZAPPI: [
+    { value: 'setBoostKwh', label: 'Boost until energy target is reached' },
+    { value: 'setSmartBoost', label: 'Set smart boost' },
     { value: 'stopBoost', label: 'Stop boost' },
     { value: 'setChargeMode', label: 'Set charge mode' },
     { value: 'setZappiMgl', label: 'Set minimum green level' },
-    { value: 'unlockZappi', label: 'Unlock Zappi' },
-  ];
-
-  libbiOptions: { value: string, label: string }[] = [
-    { value: 'setLibbiEnabled', label: 'Enable Libbi' }
-  ];
-
-  options: { value: string, label: string }[] = this.zappiOptions;
-
-  eddiOptions: { value: string, label: string }[] = [
+    { value: 'unlockZappi', label: 'Unlock Zappi' }
+  ],
+  EDDI: [
     { value: 'setEddiMode', label: 'Set Eddi mode' },
-    { value: 'setEddiBoostFor', label: 'Boost Eddi for duration (minutes)' }
-  ];
+    { value: 'setEddiBoostFor', label: 'Boost Eddi' }
+  ],
+  LIBBI: [{ value: 'setLibbiEnabled', label: 'Enable or disable Libbi' }]
+};
 
-  constructor(private http: HttpClient) { }
+const LINKED_LIBBI_ACTIONS = [
+  { value: 'setLibbiChargeTarget', label: 'Set charge target' },
+  { value: 'setLibbiChargeFromGrid', label: 'Set charge from grid' }
+];
 
-  ngOnInit() {
-    this.hubDetails.forEach(device => {
-      if (!this.deviceTypes.has(device.deviceClass)) {
-        this.deviceTypes.add(device.deviceClass);
-      }
-    });
-    this.deviceSelected(this.hubDetails[0].deviceClass);
-    this.targetDeviceClass = this.hubDetails[0].deviceClass.toLowerCase();
-    this.targetSerialNumber = this.hubDetails[0].serialNumber;
-    this.readAccountSettings();
+@Component({
+  selector: 'app-create-onetime-schedule-panel',
+  templateUrl: './create-onetime-schedule-panel.component.html',
+  styleUrls: ['./create-onetime-schedule-panel.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
+})
+export class CreateOnetimeSchedulePanelComponent implements OnInit, AfterViewInit {
+  @Input() bearerToken = '';
+  @Input() hubDetails: Device[] = [];
+  @Output() readonly viewListSchedulesScreen = new EventEmitter<boolean>();
+  @ViewChild('heading') private heading!: ElementRef<HTMLHeadingElement>;
+
+  readonly daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  readonly weekdays = [2, 3, 4, 5, 6, 7, 1];
+  readonly zoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  readonly selectedDays = new Set<number>();
+  selectedScheduleOption: 'one-time' | 'recurring' = 'recurring';
+  targetSerialNumber = '';
+  scheduleType = '';
+  scheduleActionValue: string | number | null = '';
+  smartBoostTime = '00:00';
+  scheduleTime = '';
+  startDateTime = '';
+  selectedTank = 1;
+  saving = false;
+  errorMessage = '';
+
+  private linkedLibbi = false;
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor(private readonly http: HttpClient) {}
+
+  ngOnInit(): void {
+    const firstDevice = this.devices[0];
+    if (firstDevice) {
+      this.selectDevice(firstDevice.serialNumber);
+    }
+    if (this.devices.some(device => device.deviceClass === 'LIBBI')) {
+      this.http.get<{ myaccountRegistered: boolean }>('https://api.myzappiunofficial.com/account/summary', this.requestOptions)
+        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: account => { this.linkedLibbi = account.myaccountRegistered; },
+          error: () => { this.linkedLibbi = false; }
+        });
+    }
   }
 
-  readAccountSettings() {
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.get<AccountSummary>('https://api.myzappiunofficial.com/account/summary', options)
-      .subscribe(data => {
-        if (data.myaccountRegistered === true) {
-          this.libbiOptions = [
-            { value: 'setLibbiEnabled', label: 'Enable Libbi' },
-            { value: 'setLibbiChargeTarget', label: 'Set charge target %' },
-            { value: 'setLibbiChargeFromGrid', label: 'Set charge from grid' }
-          ];
+  ngAfterViewInit(): void {
+    this.heading.nativeElement.focus();
+  }
+
+  get devices(): Device[] {
+    return this.hubDetails.filter(device => Object.hasOwn(ACTIONS, device.deviceClass));
+  }
+
+  get targetDevice(): Device | undefined {
+    return this.devices.find(device => device.serialNumber === this.targetSerialNumber);
+  }
+
+  get options(): { value: string; label: string }[] {
+    const deviceClass = this.targetDevice?.deviceClass as keyof typeof ACTIONS | undefined;
+    if (!deviceClass) {
+      return [];
+    }
+    return deviceClass === 'LIBBI' && this.linkedLibbi
+      ? [...ACTIONS.LIBBI, ...LINKED_LIBBI_ACTIONS]
+      : ACTIONS[deviceClass];
+  }
+
+  deviceLabel(device: Device): string {
+    return `${deviceClassLabel(device.deviceClass)} ${device.serialNumber}`;
+  }
+
+  selectDevice(serialNumber: string): void {
+    const previousClass = this.targetDevice?.deviceClass;
+    this.targetSerialNumber = serialNumber;
+    this.selectedTank = 1;
+    if (previousClass !== this.targetDevice?.deviceClass) {
+      this.selectAction(this.options[0]?.value ?? '');
+    }
+  }
+
+  selectAction(action: string): void {
+    this.scheduleType = action;
+    this.scheduleActionValue = action === 'setChargeMode' ? 'ECO_PLUS' : '';
+  }
+
+  toggleDay(day: number): void {
+    if (!this.selectedDays.delete(day)) {
+      this.selectedDays.add(day);
+    }
+  }
+
+  cancel(): void {
+    if (!this.saving) {
+      this.viewListSchedulesScreen.emit(false);
+    }
+  }
+
+  saveSchedule(): void {
+    if (this.saving || !this.isScheduleValid()) {
+      return;
+    }
+    this.saving = true;
+    this.errorMessage = '';
+    this.http.post('https://api.myzappiunofficial.com/schedules', this.getRequestBody(), this.requestOptions)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => this.viewListSchedulesScreen.emit(true),
+        error: response => {
+          this.saving = false;
+          this.errorMessage = response.status === 400
+            ? 'Check the schedule timing and action, then try again.'
+            : 'Could not save the schedule. Try again.';
         }
       });
   }
 
-  hasMultipleDeviceClasses() : boolean {
-    return this.deviceTypes.size > 1;
-  }
-
-  hasDevice(deviceClass: string) {
-    return this.deviceTypes.has(deviceClass);
-  }
-
-  getSerialNumbers() {
-    return this.getDevices(this.targetDeviceClass).map(device => device.serialNumber);
-  }
-
-  getDevices(targetDeviceClass: string) {
-    return this.hubDetails.filter(device => device.deviceClass.toLowerCase() === targetDeviceClass.toLowerCase());
-  }
-
-  cancel() {
-    // TODO set logged-in-content registered = true
-    console.log("Cancel clicked");
-    this.viewListSchedulesScreen.emit('');
-  }
-
-  deviceSelected(deviceType: string) {
-    if (deviceType === "EDDI") {
-      this.eddiSelected();
-    } else if (deviceType === "ZAPPI") {
-      this.zappiSelected();
-    } else if (deviceType === "LIBBI") {
-      this.libbiSelected();
-    }
-  }
-
-  eddiSelected() {
-    this.scheduleType = 'setEddiMode';
-
-    for (let device of Object.values(this.hubDetails) as any[]) {
-      if (device.deviceClass === 'EDDI') {
-        this.eddiTanks = [device.tank1Name, device.tank2Name];
-        this.selectedTank = this.eddiTanks[0];
+  getRequestBody(): Schedule {
+    const action = { type: this.scheduleType, target: this.targetSerialNumber, value: this.actionValue() };
+    return this.selectedScheduleOption === 'recurring'
+      ? {
+        zoneId: this.zoneId,
+        recurrence: { timeOfDay: this.scheduleTime, daysOfWeek: [...this.selectedDays].sort((first, second) => first - second) },
+        action
       }
-    }
-
-    this.options = this.eddiOptions;
-    this.targetDeviceClass = "eddi";
-    this.targetSerialNumber = this.getSerialNumbers()[0];
-  }
-
-  zappiSelected() {
-    this.scheduleType = 'setBoostKwh';
-    this.options = this.zappiOptions;
-    this.targetDeviceClass = "zappi";
-    this.targetSerialNumber = this.getSerialNumbers()[0];
-  }
-
-  libbiSelected() {
-    this.scheduleType = 'setLibbiEnabled';
-    this.options = this.libbiOptions;
-    this.targetDeviceClass = "libbi";
-    this.targetSerialNumber = this.getSerialNumbers()[0];
-  }
-
-  toggleDay(day: string) {
-    this.selectedDays[day] = !this.selectedDays[day];
-  }
-
-  saveSchedule() {
-    this.saveButtonDisabled = true;
-    this.cancelButtonVisible = false;
-
-    var requestBody = JSON.stringify(this.getRequestBody());
-    console.log("Creating new schedule: " + requestBody);
-
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken
-    });
-    let options = { headers: headers, withCredentials: true };
-    this.http.post('https://api.myzappiunofficial.com/schedules', requestBody, options)
-      .subscribe(data => {
-        // TODO set logged-in-content registered = true
-        console.log("Success saving schedule");
-        this.viewListSchedulesScreen.emit('');
-        this.cancelButtonVisible = true;
-      },
-        error => {
-          console.log("error saving schedule " + JSON.stringify(requestBody));
-          this.cancelButtonVisible = true;
-          this.saveButtonDisabled = false;
-        });
-  }
-
-  getRequestBody() {
-    if (this.selectedScheduleOption === 'recurring') {
-      return this.getRecurringScheduleBody();
-    } else {
-      return this.getOneTimeScheduleBody();
-    }
-  }
-
-  getOneTimeScheduleBody(): object {
-    let newSchedule: Schedule = {
-      zoneId: this.getZoneId(),
-      startDateTime: this.startDateTime,
-      action: {
-        type: this.scheduleType,
-        target: this.targetSerialNumber,
-        value: this.transformActionValue()
-      }
-    };
-    return newSchedule;
-  }
-
-  getRecurringScheduleBody(): object {
-    let newSchedule: Schedule = {
-      zoneId: this.getZoneId(),
-      recurrence: {
-        timeOfDay: this.recurringTime,
-        daysOfWeek: this.convertDaysOfWeekToNumbers()
-      },
-      action: {
-        type: this.scheduleType,
-        target: this.targetSerialNumber,
-        value: this.transformActionValue()
-      }
-    };
-    return newSchedule;
-  }
-
-  transformActionValue(): string {
-    if (this.scheduleType === 'setBoostFor') {
-      return "PT" + this.scheduleActionValue + "H";
-    }
-    if (this.scheduleType === 'setEddiBoostFor') {
-      console.log("selected tank = " + this.selectedTank);
-      for (const [index, tank] of this.eddiTanks.entries()) {
-        if (tank === this.selectedTank) {
-            console.log('Index:', index);
-            return "PT" + this.scheduleActionValue + "M;tank=" + (index + 1);
-        }
-      }
-    }
-    if (this.scheduleType === 'setSmartBoost') {
-      return this.scheduleActionValue + ";" + this.smartBoostTime;
-    }
-      
-    return this.scheduleActionValue;
-  }
-
-  onScheduleTypeChange() {
-    if (this.scheduleType === "setChargeMode") {
-      this.scheduleActionValue = 'ECO_PLUS';
-    } else {
-      this.scheduleActionValue = '';
-    }
+      : { zoneId: this.zoneId, startDateTime: this.startDateTime, action };
   }
 
   isScheduleValid(): boolean {
-    if (this.selectedScheduleOption === 'recurring') {
-      return this.isValidRecurringSchedule();
+    const validTime = this.selectedScheduleOption === 'recurring'
+      ? !!this.scheduleTime && this.selectedDays.size > 0
+      : new Date(this.startDateTime).getTime() > Date.now();
+    return !!this.targetDevice && validTime && this.options.some(option => option.value === this.scheduleType)
+      && this.isActionValid();
+  }
+
+  private actionValue(): string {
+    const value = String(this.scheduleActionValue ?? '');
+    if (this.scheduleType === 'setEddiBoostFor') {
+      return `PT${value}M;tank=${this.selectedTank}`;
     }
-    return this.isValidOneTimeSchedule();
-  }
-
-  isValidOneTimeSchedule(): boolean {
-    return this.startDateTime !== '' && this.isDateTimeValid();
-  }
-
-  isValidRecurringSchedule(): boolean {
-    return this.convertDaysOfWeekToNumbers().length > 0 && this.recurringTime !== '';
-  }
-
-  convertDaysOfWeekToNumbers(): number[] {
-    let selectedDaysArray: number[] = [];
-    for (let day in this.selectedDays) {
-      if (this.selectedDays[day]) {
-        selectedDaysArray.push(this.daysOfWeek.indexOf(day) + 1);
-      }
+    if (this.scheduleType === 'setSmartBoost') {
+      return `${value};${this.smartBoostTime}`;
     }
-    return selectedDaysArray;
+    return value;
   }
 
-  isValidActionValue(): boolean {
-    return this.scheduleActionValue !== '';
+  private isActionValid(): boolean {
+    const value = this.scheduleActionValue;
+    switch (this.scheduleType) {
+      case 'stopBoost':
+      case 'unlockZappi':
+        return true;
+      case 'setChargeMode':
+        return ['ECO_PLUS', 'ECO', 'FAST', 'STOP'].includes(String(value));
+      case 'setEddiMode':
+        return ['NORMAL', 'STOPPED'].includes(String(value));
+      case 'setLibbiEnabled':
+      case 'setLibbiChargeFromGrid':
+        return ['true', 'false'].includes(String(value));
+      case 'setSmartBoost':
+        return !!this.smartBoostTime && this.isWholeNumber(value, 1, 99);
+      case 'setZappiMgl':
+        return this.isWholeNumber(value, 1, 100);
+      case 'setLibbiChargeTarget':
+        return this.isWholeNumber(value, 0, 100);
+      default:
+        return this.isWholeNumber(value, 1, 99);
+    }
   }
 
-  isDateTimeValid(): boolean {
-    return new Date() < new Date(this.startDateTime)
+  private isWholeNumber(value: string | number | null, min: number, max: number): boolean {
+    const number = Number(value);
+    return value !== null && value !== '' && Number.isInteger(number) && number >= min && number <= max;
   }
 
-  getZoneId(): string {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  private get requestOptions() {
+    return {
+      headers: { 'Content-Type': 'application/json', Authorization: this.bearerToken },
+      withCredentials: true
+    };
   }
 }

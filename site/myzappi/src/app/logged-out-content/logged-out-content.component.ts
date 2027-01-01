@@ -1,6 +1,5 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-
-declare const amazon: any;
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Input, ViewChild } from '@angular/core';
+import { amazonClientId } from '../amazon-login';
 
 @Component({
     selector: 'app-logged-out-content',
@@ -10,21 +9,35 @@ declare const amazon: any;
     standalone: false
 })
 export class LoggedOutContentComponent {
+  @Input() sessionExpired = false;
+  @Input() preparingSignIn = false;
+  @Input() recoveryError = '';
+  @ViewChild('sessionNotice') private sessionNotice?: ElementRef<HTMLElement>;
 
-  lwaLogin() {
-    console.log("Doing LWA login...");
-    var options = {
-      scope: 'profile',
-      scope_data: {
-        profile: { essential: false }
-      }
-    };
+  showWalkthrough = false;
+  loginError = '';
 
-    amazon.Login.setClientId('amzn1.application-oa2-client.d5625b3b0b334a388b07e0f70895ab84');
-      amazon.Login.authorize(options,
-            'https://www.myzappiunofficial.com');
+  constructor() {
+    afterNextRender({ write: () => this.sessionNotice?.nativeElement.focus() });
+  }
 
-        // amazon.Login.authorize(options,
-        //     'http://localhost:4200');
+  lwaLogin(): void {
+    this.recoveryError = '';
+    const login = window.amazon?.Login;
+    if (!login) {
+      this.loginError = 'Amazon sign-in is unavailable. Try again in a moment.';
+      return;
+    }
+
+    this.loginError = '';
+    try {
+      login.setClientId(amazonClientId);
+      login.authorize({
+        scope: 'profile',
+        scope_data: { profile: { essential: false } }
+      }, 'https://www.myzappiunofficial.com');
+    } catch {
+      this.loginError = 'Amazon sign-in is unavailable. Try again in a moment.';
+    }
   }
 }

@@ -1,110 +1,81 @@
-<div class="tile">
-  @if (registrationComplete === false) {
-    <div>
-      <p>
-        Set up My Zappi by entering your myenergi hub details.
-      </p>
-      <br>
-        <div (click)="toggleShowHelp()" class="clickable-container">
-          <img src="assets/images/helpQuestion.png" alt="Help" width="25px" height="25px"> Need Help? Click here
-        </div>
-        <div>
-          <mat-expansion-panel  [expanded]="helpPanelExpanded" (opened)="helpPanelExpanded = true"
-            (closed)="helpPanelExpanded = false">
-            <div (click)="toggleShowHelp()" class="clickable-container">
-              <h3>Step 1: Get your myenergi Hub Serial number</h3>
-              <ol>
-                <li>Log in to <a href="https://myaccount.myenergi.com" target="_blank">https://myaccount.myenergi.com</a></li>
-                <li>Click on <b>Manage products</b> under <b>My products</b></li>
-                <li>Copy your Gateway Product Serial Number. See the image below to help find your serial number. It should be in a dark grey colour and there should be an <b>SN</b> before it. Please do not copy the SN prefix, just the numeric value</li>
-                <li>Navigate back to this page</li>
-                <li>Enter the copied serial number into the <b>myenergi Hub Serial Number</b> text box on this page and click <b>Next</b></li>
-              </ol>
-              <img src="https://myzappi-site.s3.eu-west-1.amazonaws.com/serialNumberExample.png"  width="100%" height="100%">
-              <h3>Step 2: Get your myenergi Hub API Key</h3>
-              <ol>
-                <li>Under your Gateway product, click the <b>Advanced...</b> button. This button also has an image of a key on it. Note that the <b>Advanced...</b> text may not be shown in the button if you are doing this on a mobile device</li>
-                <li>Click <b>Generate new API key</b></li>
-                <li>Copy your Gateway product API key</li>
-                <li>Navigate back to this page</li>
-                <li>Enter your API key in the <b>myenergi Hub API Key</b> text box on this page and click <b>Next</b></li>
-              </ol>
-              <h3>Step 3: Submit your details</h3>
-              <ol>
-                <li>Click on the <b>Submit</b> button</li>
-                <li>You can now start using My Zappi</li>
-              </ol>
-              <h3>Still need help? Follow the instructions in the video below</h3>
-              @if (registrationComplete === false) {
-                <div class="helpVideo">
-                  <iframe src="https://www.youtube.com/embed/ilbOxvD58eM"
-                    frameborder="0"
-                  allowfullscreen></iframe>
-                </div>
-              }
-              <div>
-                <h3>Why do I need to enter this information?</h3>
-                <div>
-                  <p>
-                    My Zappi is a 3rd party application and is not affiliated with myenergi. My Zappi reads and controls your myenergi devices on your behalf and it can only do that by you granting access to your myenergi devices via an API key.
-                  </p>
-                  <p>
-                    An API key is like a special password that lets a computer program, like My Zappi, talk to another program or service, like myenergi.
-                    Just like how you use a password to log into your favorite website, an API key helps a program prove that it's allowed to use certain features or information from another program.
-                  </p>
-                </div>
-              </div>
+<section class="hub-setup" aria-labelledby="hub-setup-title">
+  <header>
+    <h1 id="hub-setup-title">Connect your myenergi hub</h1>
+    <p>Enter your gateway details so MyZappi can find your devices.</p>
+  </header>
+
+  @if (registrationComplete) {
+    <p role="status">Hub details accepted. Finding your devices…</p>
+  } @else {
+    <div class="setup-grid">
+      <form class="setup-card" (ngSubmit)="stepper.selectedIndex === 2 && registerHub()">
+        <mat-stepper #stepper orientation="vertical" linear aria-label="Hub setup steps">
+          <mat-step label="Gateway serial number" [completed]="serialNumberValid" [editable]="!submitting">
+            <label for="hub-serial">Serial number</label>
+            <input id="hub-serial" type="text" [(ngModel)]="serialNumberText" #serial="ngModel"
+                   name="serialNumber" autocomplete="off" required [readonly]="submitting"
+                   [attr.aria-invalid]="serial.touched && !serialNumberValid ? 'true' : null"
+                   [attr.aria-describedby]="serial.touched && !serialNumberValid ? 'hub-serial-hint hub-serial-error' : 'hub-serial-hint'">
+            <p id="hub-serial-hint" class="setup-hint">Copy the serial number shown after SN on your Gateway product.</p>
+            @if (serial.touched && !serialNumberValid) {
+              <p id="hub-serial-error" class="setup-error">Enter your gateway serial number.</p>
+            }
+            <div class="setup-actions">
+              <button class="workspace-button setup-primary" matStepperNext type="button" [disabled]="!serialNumberValid">Continue</button>
             </div>
-          </mat-expansion-panel>
+          </mat-step>
+
+          <mat-step label="Gateway API key" [completed]="apiKeyValid" [editable]="!submitting">
+            <label for="hub-api-key">API key</label>
+            <input id="hub-api-key" type="text" [(ngModel)]="apiKeyText" #apiKey="ngModel"
+                   name="apiKey" autocomplete="off" autocapitalize="none" spellcheck="false" required [readonly]="submitting"
+                   [attr.aria-invalid]="apiKey.touched && !apiKeyValid ? 'true' : null"
+                   [attr.aria-describedby]="apiKey.touched && !apiKeyValid ? 'hub-key-hint hub-key-error' : 'hub-key-hint'">
+            <p id="hub-key-hint" class="setup-hint">Open your gateway’s advanced settings and choose <strong>Generate new API key</strong>.</p>
+            @if (apiKey.touched && !apiKeyValid) {
+              <p id="hub-key-error" class="setup-error">Enter your gateway API key.</p>
+            }
+            <div class="setup-actions">
+              <button class="workspace-button" matStepperPrevious type="button">Back</button>
+              <button class="workspace-button setup-primary" matStepperNext type="button" [disabled]="!apiKeyValid">Continue</button>
+            </div>
+          </mat-step>
+
+          <mat-step label="Review and connect">
+            <p>Gateway serial number <strong>{{ serialNumberText.trim() }}</strong></p>
+            <p class="setup-hint">MyZappi will check your gateway details and look for compatible devices.</p>
+            <div class="setup-actions">
+              <button class="workspace-button" matStepperPrevious type="button" [disabled]="submitting">Back</button>
+              <button id="submitBtn" class="workspace-button setup-primary" type="submit"
+                      [disabled]="submitting || !serialNumberValid || !apiKeyValid">
+                {{ submitting ? 'Connecting…' : 'Connect hub' }}
+              </button>
+            </div>
+            @if (submitting) {
+              <p role="status" class="setup-hint">Checking your gateway details.</p>
+            }
+            @if (messageText) {
+              <p role="alert" class="setup-error">{{ messageText }}</p>
+            }
+          </mat-step>
+        </mat-stepper>
+      </form>
+
+      <aside class="setup-card setup-help" aria-labelledby="gateway-help-title">
+        <h2 id="gateway-help-title">Find your gateway details</h2>
+        <p>In your <a href="https://myaccount.myenergi.com" target="_blank" rel="noopener noreferrer">myenergi account</a>,
+           open <strong>My products</strong> and select <strong>Manage products</strong>. Open the Gateway product to find its details.</p>
+        <button class="workspace-button" type="button" aria-controls="hub-setup-video"
+                [attr.aria-expanded]="showWalkthrough" (click)="showWalkthrough = !showWalkthrough">
+          {{ showWalkthrough ? 'Hide setup video' : 'Watch setup video' }}
+        </button>
+        <div id="hub-setup-video">
+          @if (showWalkthrough) {
+            <iframe src="https://www.youtube.com/embed/ilbOxvD58eM" title="Finding your myenergi gateway details"
+                    loading="lazy" allowfullscreen></iframe>
+          }
         </div>
-      </div>
-    }
-    @if (registrationComplete === false) {
-      <form id="loginCodeForm">
-        <mat-stepper orientation="vertical">
-          <mat-step [completed]="false">
-            <ng-template matStepLabel>Step 1: Enter your myenergi Hub Serial Number</ng-template>
-            <ng-template matStepContent>
-              <input type="text" placeholder="Hub Serial Number" [(ngModel)]="serialNumberText" name="serialNumber" autocomplete="off" required>
-              <br>
-                <button class="navButton" matStepperNext>Next</button>
-              </ng-template>
-            </mat-step>
-            <mat-step [completed]="false">
-              <ng-template matStepLabel>Step 2: Enter your myenergi Hub API Key</ng-template>
-              <ng-template matStepContent>
-                <input type="text" placeholder="myenergi Hub API Key" [(ngModel)]="apiKeyText" name="apiKey" autocomplete="off" required>
-                <br>
-                  <button class="navButton" matStepperPrevious>Back</button> <button class="navButton" matStepperNext>Next</button>
-                </ng-template>
-              </mat-step>
-              <mat-step [completed]="false">
-                <ng-template matStepLabel>Step 3: Submit your details</ng-template>
-                <div>
-                  Clicking confirm will save your myenergi hub serial number and API key and you will be able to use the My Zappi service.
-                  <br>
-                    <button class="confirmButton" (click)="registerZappi()" [disabled]="buttonDisabled" type="button"
-                    id="submitBtn">Submit</button>
-                  </div>
-                  <br>
-                    <button class="navButton" matStepperPrevious>Back</button>
-                  </mat-step>
-                </mat-stepper>
-              </form>
-            }
-
-            @if (registrationComplete === true) {
-              <div>
-                <p>
-                  My Zappi is now configured. You can start using it on your Alexa device.
-                </p>
-              </div>
-            }
-
-            @if (messageText !== '') {
-              <div id="messageContainer">
-                <div class="errorMessage">{{messageText}}</div>
-              </div>
-            }
-
-          </div>
+      </aside>
+    </div>
+  }
+</section>

@@ -1,82 +1,24 @@
-.tariffTable .tariffName {
-    width: 100px;
-    padding: 10px;
-    padding-right: 10px;
-    font-size: 14px;
-    border-radius: 4px;
-    border: 1px solid #ccc;
-    margin-bottom: 10px;
-}
-
-input[type="number"] {
-    width: 95px;
-    padding: 10px;
-    padding-right: 10px;
-    font-size: 14px;
-    border-radius: 4px;
-    border: 1px solid #ccc;
-    margin-bottom: 10px;
-}
-
-input[type="string"] {
-    width: 60px;
-    padding: 10px;
-    padding-right: 10px;
-    font-size: 14px;
-    border-radius: 4px;
-    border: 1px solid #ccc;
-    margin-bottom: 10px;
-}
-
-.errorMessage {
-    margin-top: 10px;
-    padding: 5px;
-    border-radius: 5px;
-    max-width: 600px;
-    margin: 0 auto;
-    background-color: #f8d7da;
-    color: #721c24;
-}
-
-.successMessage {
-    margin-top: 10px;
-    padding: 5px;
-    border-radius: 5px;
-    max-width: 600px;
-    margin: 0 auto;
-    background-color: #80e59b;
-    color: #fff;
-}
-
-@media (max-width: 768px) {
-
-    input[type="number"] {
-        width: 50px;
-        padding: 10px;
-        padding-right: 10px;
-        font-size: 14px;
-        border-radius: 4px;
-        border: 1px solid #ccc;
-        margin-bottom: 10px;
-    }
-    
-    input[type="string"] {
-        width: 50px;
-        padding: 10px;
-        padding-right: 10px;
-        font-size: 14px;
-        border-radius: 4px;
-        border: 1px solid #ccc;
-        margin-bottom: 10px;
-    }
-
-    .tariffTable .tariffName {
-        width: 80px;
-        padding: 10px;
-        padding-right: 10px;
-        font-size: 14px;
-        border-radius: 4px;
-        border: 1px solid #ccc;
-        margin-bottom: 10px;
-    }
-}
+:host { display: block; min-inline-size: 0; color: var(--mz-ink); }
+.tariffs { padding: var(--mz-space-3); border: 1px solid var(--mz-border); border-radius: var(--mz-radius); background: var(--mz-surface); }
+.tariffs :is(h3, p) { margin-block: 0 .5rem; }
+.tariff-header, .tariff-actions { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
+.tariff-header { justify-content: space-between; }
+.tariff-header p, .tariff-note, dt { color: var(--mz-muted); font-size: .875rem; }
+.tariff-currency { padding: .25rem .6rem; border-radius: 2rem; background: var(--mz-canvas); }
+.tariffs select { margin-block-end: .5rem; }
+.tariff-primary { background: var(--mz-primary); color: var(--mz-surface); }
+.tariffs button:disabled { opacity: .55; cursor: default; }
+.tariff-coverage { color: var(--mz-muted); }
+.coverage-complete { color: var(--mz-positive); }
+.tariff-error { color: var(--mz-danger); }
+.tariff-actions + p, .tariffs > button + p { margin-block-start: .5rem; }
+.rate-fields { min-inline-size: 0; margin: 0 0 .75rem; padding: .65rem; border: 1px solid var(--mz-border); border-radius: .6rem; }
+.rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .55rem; margin-block-end: .55rem; }
+.rate-grid label { display: grid; align-content: start; gap: .25rem; min-inline-size: 0; font-size: .875rem; font-weight: 650; }
+.tariffs :is(input, select) { box-sizing: border-box; min-block-size: 2.75rem; border-color: var(--mz-border); font: inherit; }
+.rate-grid input { width: 100%; min-inline-size: 0; margin: 0; background: var(--mz-canvas); color: var(--mz-ink); font-size: 1rem; }
+.rate-list { list-style: none; margin: .5rem 0 .75rem; padding: 0; }
+.rate-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding-block: .55rem; border-block-start: 1px solid var(--mz-border); }
+.rate-list strong { overflow-wrap: anywhere; }
+.rate-list dl { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 0; }
+.rate-list dd { margin: 0; font-variant-numeric: tabular-nums; }

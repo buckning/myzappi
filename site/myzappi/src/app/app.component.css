@@ -1,0 +1,30 @@
+.workspace-startup,
+.workspace-session-status {
+  width: var(--mz-workspace-width);
+  margin-inline: auto;
+}
+
+.workspace-startup { padding-block: 2rem; }
+
+.workspace-session-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: clamp(.75rem, 3vw, 1rem);
+  margin-block: clamp(.875rem, 3vw, 1.5rem) 0;
+  border: 1px solid var(--mz-border);
+  border-radius: var(--mz-radius);
+  color: var(--mz-ink);
+  background: var(--mz-primary-soft);
+  box-sizing: border-box;
+}
+
+.workspace-session-copy { flex: 1 1 22rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.workspace-session-copy h2 { margin: 0; font-size: 1.0625rem; }
+.workspace-session-copy p { margin: .25rem 0 0; font-size: .875rem; }
+.workspace-session-note { color: var(--mz-muted); }
+.workspace-session-error { color: var(--mz-danger); }
+.workspace-session-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.workspace-session-primary { background: var(--mz-primary); border-color: var(--mz-primary); color: var(--mz-surface); }

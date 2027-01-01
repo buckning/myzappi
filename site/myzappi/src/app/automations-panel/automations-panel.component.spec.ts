@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { DragDropModule } from '@angular/cdk/drag-drop';
 import { of, Subject, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { AutomationsPanelComponent } from './automations-panel.component';
@@ -40,7 +40,7 @@ describe('AutomationsPanelComponent', () => {
         { provide: AutomationService, useValue: automationService },
         { provide: MatDialog, useValue: dialog }
       ],
-      schemas: [NO_ERRORS_SCHEMA]
+      imports: [DragDropModule]
     });
     fixture = TestBed.createComponent(AutomationsPanelComponent);
     component = fixture.componentInstance;
@@ -61,9 +61,8 @@ describe('AutomationsPanelComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Automations (Beta)');
-    expect(text).toContain('Automations let MyZappi check your myenergi setup every few minutes.');
-    expect(text).toContain('MyZappi can automatically run the action you selected');
+    expect(text).toContain('(Beta)');
+    expect(text).toContain('MyZappi checks your conditions about every five minutes.');
   });
 
   it('opens the create automation dialog', () => {
@@ -73,31 +72,26 @@ describe('AutomationsPanelComponent', () => {
     component.openCreateDialog();
 
     expect(dialog.open).toHaveBeenCalledWith(jasmine.any(Function), jasmine.objectContaining({
-      panelClass: 'automation-dialog-panel',
+      ariaLabelledBy: 'automation-dialog-title',
       disableClose: true
     }));
   });
 
-  it('creates an automation through the service', () => {
-    const payload = { predicate: automation.predicate, action: automation.action };
-    dialog.open.and.returnValue({ afterClosed: () => of(payload) } as any);
+  it('reloads the list after the dialog confirms a save', () => {
+    dialog.open.and.returnValue({ afterClosed: () => of(true) } as any);
     fixture.detectChanges();
 
     component.openCreateDialog();
 
-    expect(automationService.create).toHaveBeenCalledWith('Bearer token', payload);
+    expect(automationService.list).toHaveBeenCalledTimes(2);
+    expect(automationService.create).not.toHaveBeenCalled();
   });
 
-  it('shows an error when creating an automation fails', () => {
-    const payload = { predicate: automation.predicate, action: automation.action };
-    dialog.open.and.returnValue({ afterClosed: () => of(payload) } as any);
-    automationService.create.and.returnValue(throwError(() => ({ status: 400 })));
+  it('shows an error when loading automations fails', () => {
+    automationService.list.and.returnValue(throwError(() => ({ status: 503 })));
     fixture.detectChanges();
-
-    component.openCreateDialog();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('Could not save automation. Check the automation details and try again.');
+    expect(fixture.nativeElement.textContent).toContain('Could not load your automations.');
+    expect(fixture.nativeElement.textContent).toContain('Retry');
   });
 
   it('toggles an automation active state', () => {
@@ -130,7 +124,7 @@ describe('AutomationsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(component.automations.length).toBe(0);
-    expect(fixture.nativeElement.textContent).toContain('You have no automations. Create a new automation below.');
+    expect(fixture.nativeElement.textContent).toContain('You have no automations.');
   });
 
   it('sends normalized ordered ids after drag and drop', () => {
@@ -142,15 +136,14 @@ describe('AutomationsPanelComponent', () => {
     expect(automationService.reorder).toHaveBeenCalledWith('Bearer token', ['b', 'a']);
   });
 
-  it('renders rule summaries without visible priority or name text', () => {
-    automationService.list.and.returnValue(of({ automations: [{ ...automation, name: 'Named automation' }, automation] }));
+  it('renders rule summaries in a priority list with the target device', () => {
+    automationService.list.and.returnValue(of({ automations: [{ ...automation, name: 'Named automation' }] }));
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
     expect(text).not.toContain('Named automation');
-    expect(text).not.toContain('Priority 1');
-    expect(text).not.toContain('Priority 2');
-    expect(text).toContain('Exporting Greater than 2.0 kW then Set charge mode Eco+');
+    expect(text).toContain('When Exporting greater than 2.0 kW');
+    expect(text).toContain('Then Set charge mode · Zappi 10000001 · Eco+');
   });
 
   it('renders percentage units in saved automation summaries', () => {
@@ -168,14 +161,14 @@ describe('AutomationsPanelComponent', () => {
     }));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent)
-      .toContain('Libbi state of charge 20000001 Less than 80% then Set minimum green level 45%');
+    expect(fixture.nativeElement.textContent).toContain('Libbi state of charge 20000001 less than 80%');
+    expect(fixture.nativeElement.textContent).toContain('Set minimum green level · Zappi 10000001 · 45%');
   });
 
   it('does not add units to unitless saved automation actions', () => {
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Set charge mode Eco+');
+    expect(fixture.nativeElement.textContent).toContain('Set charge mode · Zappi 10000001 · Eco+');
     expect(fixture.nativeElement.textContent).not.toContain('Eco+ %');
   });
 
@@ -185,5 +178,26 @@ describe('AutomationsPanelComponent', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('lastTriggeredAt');
     expect(fixture.nativeElement.textContent).not.toContain('2026-05-30T12:00');
+  });
+
+  it('keeps the current order on failure and blocks moves while a request is pending', () => {
+    automationService.list.and.returnValue(of({ automations: [automation, { ...automation, automationId: 'b', priority: 2 }] }));
+    const request = new Subject<void>();
+    automationService.reorder.and.returnValue(request);
+    fixture.detectChanges();
+    const moveDown = fixture.nativeElement.querySelectorAll('.order-actions button')[1] as HTMLButtonElement;
+
+    moveDown.click();
+    moveDown.click();
+    expect(automationService.reorder).toHaveBeenCalledOnceWith('Bearer token', ['b', 'a']);
+    expect(component.automations[0].automationId).toBe('a');
+    request.error({ status: 503 });
+    expect(component.automations[0].automationId).toBe('a');
+    expect(component.errorMessage).toContain('Could not change the automation order');
+
+    automationService.reorder.and.returnValue(of(undefined));
+    moveDown.click();
+    expect(component.automations.map(item => item.automationId)).toEqual(['b', 'a']);
+    expect(component.statusMessage).toBe('Automation moved to position 2.');
   });
 });

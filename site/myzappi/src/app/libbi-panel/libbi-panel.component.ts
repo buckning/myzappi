@@ -1,193 +1,105 @@
-import { Component, Input, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, Input, OnChanges, OnDestroy } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { filter, finalize, Subject, Subscription, take } from 'rxjs';
 import { LibbiSetChargeTargetActionPanelComponent } from '../libbi-set-charge-target-action-panel/libbi-set-charge-target-action-panel.component';
 import { LibbiSetChargeFromGridActionPanelComponent } from '../libbi-set-charge-from-grid-action-panel/libbi-set-charge-from-grid-action-panel.component';
 import { LibbiSetEnabledActionPanelComponent } from '../libbi-set-enabled-action-panel/libbi-set-enabled-action-panel.component';
-interface SetChargeMode {
-  mode: string;
-}
-
-interface AccountSummary {
-  hubRegistered: boolean,
-  myaccountRegistered: boolean
-}
-
-interface SetChargeFromGrid {
-  chargeFromGrid: boolean;
-}
+import { MYZAPPI_API, myzappiOptions } from '../myzappi-api';
+import { MyZappiSession } from '../session-expiry.interceptor';
+import { LOADING_READING, observeReading, StatusReading } from '../status-reading';
 
 interface LibbiSummary {
-  serialNumber: string,
-  stateOfChargePercentage: number,
-  stateDescription: string,
-  batterySizeKWh: string,
-  chargeFromGridEnabled: boolean,
+  stateOfChargePercentage: number;
+  stateDescription: string;
+  chargeFromGridEnabled: boolean;
   energyTargetKWh: string;
   energyTargetPercentage: string;
   diversionAmountKW: string;
-  state: string
 }
 
 @Component({
-    selector: 'app-libbi-panel',
-    templateUrl: './libbi-panel.component.html',
-    styleUrls: ['./libbi-panel.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+  selector: 'app-libbi-panel',
+  templateUrl: './libbi-panel.component.html',
+  styleUrls: ['./libbi-panel.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
-export class LibbiPanelComponent {
-  @Input() public serialNumber: any;
-  @Input() public bearerToken: any;
+export class LibbiPanelComponent implements OnChanges, OnDestroy {
+  @Input() serialNumber = '';
+  @Input() bearerToken = '';
 
-  libbiSetChargeTargetActionPanelComponent = LibbiSetChargeTargetActionPanelComponent;
-  libbiSetChargeFromGridActionPanelComponent = LibbiSetChargeFromGridActionPanelComponent;
-  libbiSetEnabledActionPanelComponent = LibbiSetEnabledActionPanelComponent;
-  registrationComplete = false;
-  emailAddressText: string = '';
-  passwordText: string = '';
-  registerButtonDisabled:boolean = false;
-  messageText = '';
-  stateOfCharge: number = -1;
-  batterySize = '';
-  energyTargetKWh = '';
-  energyTargetPercentage = '';
-  diversionAmountKW = '';
-  libbiEnabled = false;
-  libbiState = '';
+  readonly chargeTargetAction = LibbiSetChargeTargetActionPanelComponent;
+  readonly chargeFromGridAction = LibbiSetChargeFromGridActionPanelComponent;
+  readonly enabledAction = LibbiSetEnabledActionPanelComponent;
 
-  mode: any;
-  changeModeEnabled = true;
-  myenergiAccountEmail: string = '';
-  myenergiAccountPassword: string = '';
-  chargeFromGrid = false;
+  protected readonly session = inject(MyZappiSession);
+  private readonly http = inject(HttpClient);
+  private readonly refresh = new Subject<void>();
+  private subscriptions = new Subscription();
 
-  constructor(private http: HttpClient) {}
+  reading: StatusReading<LibbiSummary> = LOADING_READING;
+  accountState: 'loading' | 'linked' | 'unlinked' | 'unavailable' = 'loading';
+  email = '';
+  password = '';
+  linking = false;
+  accountError = '';
 
-  ngOnInit(): void {
-    this.readAccountSettings();
-    this.getStatus();
-  }
-  
-  ngOnDestroy(): void {
-    // Clean up if needed
-  }
-
-  getStatus() {
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.get<LibbiSummary>('https://api.myzappiunofficial.com/devices/' + this.serialNumber + '/status', options)
-      .subscribe(data => {
-        this.chargeFromGrid = data.chargeFromGridEnabled;
-        this.batterySize = data.batterySizeKWh;
-        this.stateOfCharge = data.stateOfChargePercentage;
-        this.energyTargetKWh = data.energyTargetKWh;
-        this.energyTargetPercentage = data.energyTargetPercentage;
-        this.diversionAmountKW = data.diversionAmountKW;
-        if (data.state === 'OFF') {
-          this.libbiEnabled = false;
-        } else {
-          this.libbiEnabled = true;
-        }
-        this.libbiState = data.stateDescription;
-      });
-  }
-
-  readAccountSettings() {
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.get<AccountSummary>('https://api.myzappiunofficial.com/account/summary', options)
-      .subscribe(data => {
-        this.registrationComplete = data.myaccountRegistered;
-      });
-  }
-
-  registerMyEnergiAccount() {
-    this.registerButtonDisabled = true;
-    
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-
-    let options = { headers: headers, withCredentials: true };
-
-    let requestBody = {
-      email: this.emailAddressText,
-      password: this.passwordText
+  ngOnChanges(): void {
+    this.subscriptions.unsubscribe();
+    this.subscriptions = new Subscription();
+    this.reading = LOADING_READING;
+    this.accountState = 'loading';
+    this.email = '';
+    this.password = '';
+    this.accountError = '';
+    const bearerToken = this.bearerToken;
+    if (this.serialNumber && bearerToken) {
+      const url = `${MYZAPPI_API}/devices/${encodeURIComponent(this.serialNumber)}/status`;
+      this.subscriptions.add(observeReading(
+        () => this.http.get<LibbiSummary>(url, myzappiOptions(bearerToken)), this.refresh, undefined, this.session.paused$
+      ).subscribe(reading => this.reading = reading));
+      this.subscriptions.add(this.session.paused$.pipe(filter(paused => !paused), take(1))
+        .subscribe(() => this.readAccount()));
     }
-
-    this.http.post('https://api.myzappiunofficial.com/account/register', requestBody, options)
-      .subscribe(data => {
-        this.registrationComplete = true;
-      },
-      error => {
-        this.registerButtonDisabled = false;
-        this.messageText = "Something went wrong. Please check you entered the correct email and password.";
-      });
   }
 
-  isChangeModeEnabled(): boolean {
-    return this.changeModeEnabled;
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
-  changeMode(newMode: string): void {
-    // disable the buttons for 10 seconds
-    console.log("Switching to " + newMode);
-    // You can add any additional logic here before updating the mode
-    this.mode = newMode; // Update the mode based on the button clicked
-    // Optionally, you can also make an API call to update the mode on the server
-    this.updateDeviceMode(newMode);
+  readAccount(): void {
+    if (!this.bearerToken || this.session.paused) {
+      return;
+    }
+    this.accountState = 'loading';
+    this.subscriptions.add(this.http.get<{ myaccountRegistered: boolean }>(`${MYZAPPI_API}/account/summary`, myzappiOptions(this.bearerToken))
+      .subscribe({
+        next: account => this.accountState = account.myaccountRegistered ? 'linked' : 'unlinked',
+        error: () => this.accountState = 'unavailable'
+      }));
   }
 
-  enableChargeFromGrid() {
-    this.setChargeFromGrid(true);
+  retry(): void {
+    this.refresh.next();
   }
 
-  disableChargeFromGrid() {
-    this.setChargeFromGrid(false);
-  }
-
-  setChargeFromGrid(_chargeFromGrid: boolean) {
-    let request: SetChargeFromGrid = {
-      chargeFromGrid: _chargeFromGrid
-    };
-
-    var requestBody = JSON.stringify(request);
-
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.put<void>('https://api.myzappiunofficial.com/devices/' + this.serialNumber + '/charge-from-grid', requestBody, options)
-      .subscribe(data => {
-        console.log("Switched charge from grid to : " + _chargeFromGrid);
-      },
-      error => {
-        console.log("failed to switch charge from grid " + error.status);
-      });
-  }
-
-  updateDeviceMode(newMode: string) {
-
-    let request: SetChargeMode = {
-      mode: newMode
-    };
-
-    var requestBody = JSON.stringify(request);
-
-    let headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Authorization': this.bearerToken });
-    let options = { headers: headers, withCredentials: true };
-    this.http.put<void>('https://api.myzappiunofficial.com/devices/' + this.serialNumber + '/mode', requestBody, options)
-      .subscribe(data => {
-        console.log("Switched device to status details: " + newMode);
-      },
-      error => {
-        console.log("failed to switch device to new mod " + error.status);
-      });
+  linkAccount(): void {
+    const email = this.email.trim();
+    if (this.session.paused || !email || !this.password || this.linking || this.accountState !== 'unlinked' || !this.bearerToken) {
+      return;
+    }
+    this.linking = true;
+    this.accountError = '';
+    this.subscriptions.add(this.http.post(`${MYZAPPI_API}/account/register`,
+      { email, password: this.password }, myzappiOptions(this.bearerToken))
+      .pipe(finalize(() => this.linking = false))
+      .subscribe({
+        next: () => {
+          this.password = '';
+          this.accountState = 'linked';
+          this.retry();
+        },
+        error: () => this.accountError = 'Couldn’t link your account. Check your email and password and try again.'
+      }));
   }
 }

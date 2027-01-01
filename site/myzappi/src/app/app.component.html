@@ -1,27 +1,79 @@
-<style>
-
-</style>
-
 @if (loggedIn) {
   <app-floating-header
     [logoUrl]="logoUrl"
-    [energyCost]="energyCost"
-    [costType]="costOrCredit"
-    [showEnergyCost]="hubRegistered && tariffsAvailable && energyCost !== 'N/A' && energyCost !== 'Error'"
+    [showNavigation]="signedIn.dashboardReady"
     (logoutClicked)="logOut()">
   </app-floating-header>
-}
 
-<div class="content" role="main" [class.with-header]="loggedIn">
-  @if (loggedIn) {
+  <main id="main-content" class="content workspace-main" tabindex="-1">
+    @if (sessionExpired && !reauthDialogOpen) {
+      @if (draftRecovery) {
+        <aside class="workspace-session-status" aria-label="Expired session">
+          <span role="status">Your session has expired. Saving is paused.</span>
+          <button type="button" class="workspace-button" (click)="openReauthDialog()">Sign-in options</button>
+        </aside>
+      } @else {
+        <aside class="workspace-session-status workspace-session-recovery" aria-labelledby="workspace-session-title">
+          <div class="workspace-session-copy">
+            <h2 id="workspace-session-title">Your Amazon session has expired</h2>
+            <p role="status">Live updates are paused. You can keep viewing the information already loaded.</p>
+            @if (reopening) {
+              <p class="workspace-session-note" role="status">Continue in the Amazon window. MyZappi will reopen after sign-in.</p>
+            } @else if (renewalAvailable) {
+              @if (signingIn) {
+                <p class="workspace-session-note" role="status">Continue in the Amazon window.</p>
+              } @else {
+                <p class="workspace-session-note">Amazon sign-in opens in a separate window.</p>
+              }
+            } @else {
+              <p class="workspace-session-note">Sign in and reopen your workspace to resume live updates.</p>
+            }
+            @if (signInError) {
+              <p class="workspace-session-error" role="alert">{{ signInError }}</p>
+            }
+          </div>
+
+          <div class="workspace-session-actions">
+            @if (renewalAvailable) {
+              <button type="button" id="workspace-session-sign-in" class="workspace-button workspace-session-primary"
+                [disabled]="signingIn || reopening" (click)="signIn()">Sign in with Amazon</button>
+              @if (signingIn) {
+                <button type="button" id="workspace-session-cancel" class="workspace-button"
+                  (click)="cancelSignIn()">Cancel sign-in</button>
+              } @else if (signInError) {
+                <button type="button" id="workspace-session-reopen" class="workspace-button"
+                  [disabled]="reopening" (click)="signInAndReopen()">Sign in and reopen</button>
+              }
+            } @else {
+              <button type="button" id="workspace-session-reopen" class="workspace-button workspace-session-primary"
+                [disabled]="signingIn || reopening" (click)="signInAndReopen()">Sign in and reopen</button>
+            }
+            @if (reopening) {
+              <button type="button" id="workspace-session-cancel" class="workspace-button"
+                (click)="cancelSignIn()">Cancel sign-in</button>
+            }
+          </div>
+        </aside>
+      }
+    }
     <app-logged-in-content
+      #signedIn
       [bearerToken]="bearerToken"
-      (logoutEvent)="logOut()"
-      (registeredStatusChange)="onRegisteredStatusChange($event)"
-      (tariffUpdatedEvent)="onTariffUpdated($event)"
-      >
+      (logoutEvent)="logOut()">
     </app-logged-in-content>
-  } @else {
-    <app-logged-out-content></app-logged-out-content>
-  }
-</div>
+  </main>
+} @else if (loadingWorkspace || workspaceLoadError) {
+  <main class="content workspace-main workspace-startup">
+    @if (loadingWorkspace) {
+      <p role="status">Opening your workspace…</p>
+    } @else {
+      <p role="alert">Couldn’t open your workspace. Try again in a moment.</p>
+      <button type="button" class="workspace-button" (click)="loadWorkspace()">Try again</button>
+    }
+  </main>
+} @else {
+  <main class="content">
+    <app-logged-out-content [sessionExpired]="sessionExpired" [preparingSignIn]="preparingSignIn"
+      [recoveryError]="recoveryError"></app-logged-out-content>
+  </main>
+}

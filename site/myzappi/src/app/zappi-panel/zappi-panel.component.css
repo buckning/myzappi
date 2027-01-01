@@ -1,54 +1,20 @@
-.toggleButton {
-    border: 1px solid #ccc;
-    cursor: pointer;
-    font-size: 16px;
-    padding: 5px;
-    width: 70px;
-    text-align: center;
-    margin-right: 5px;
-    margin-bottom: 5px;
-}
-
-.toggleButton:disabled {
-    opacity: 0.5; /* Reduce opacity when button is disabled */
-    cursor: not-allowed; /* Change cursor to not-allowed when button is disabled */
-  }
-
-.chargeMode {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.toggle-buttons-container {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-bottom: 10px;
-}
-
-.schedule-container {
-  display: flex;
-  justify-content: center;
-}
-
-/* Responsive styles */
-@media screen and (max-width: 480px) {
-  .toggleButton {
-    font-size: 14px;
-    width: 60px;
-  }
-
-  .toggle-buttons-container {
-    margin-bottom: 8px;
+.mode-control { margin: var(--mz-space-3) 0 0; padding: 0; border: 0; min-inline-size: 0; }
+.mode-control legend { margin-block-end: .375rem; font-weight: 650; }
+.mode-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .375rem; }
+.mode-options button { min-block-size: 2.75rem; padding: .25rem; border: 1px solid var(--mz-border); border-radius: .5rem; background: var(--mz-surface); color: var(--mz-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.mode-options button[aria-pressed="true"] { background: var(--mz-primary-soft); color: var(--mz-primary); border-color: var(--mz-primary); }
+.mode-options button:disabled { color: var(--mz-muted); cursor: default; }
+.mode-message p { margin-block: .5rem 0; padding: .5rem; border-radius: .5rem; color: var(--mz-muted); background: var(--mz-canvas); font-size: .875rem; }
+.mode-message .mode-confirmed { position: relative; overflow: hidden; color: var(--mz-positive); background: var(--mz-positive-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .mode-options button { transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out; }
+  .mode-accent { animation: confirm-in 260ms ease-out; }
+  .mode-accent i {
+    position: absolute; inset-inline-end: 1.5rem; inset-block-end: .7rem;
+    width: .2rem; height: .2rem; border-radius: 50%; background: currentColor;
+    box-shadow: .5rem -.25rem currentColor, -.5rem -.12rem currentColor;
+    animation: confirm-sparks 520ms ease-out both;
   }
 }
-
-@media screen and (max-width: 360px) {
-  .toggleButton {
-    font-size: 12px;
-    width: 50px;
-    margin-right: 3px;
-  }
-}
-
+@keyframes confirm-in { from { opacity: .8; } }
+@keyframes confirm-sparks { 0%, 100% { opacity: 0; } 25% { opacity: .45; } 100% { transform: translateY(-.75rem); } }
